@@ -516,6 +516,7 @@ body.vtt-on #app{display:none}
 <script src="catalogo.js"></script>
 <script src="tabuleiro.js"></script>
 <script src="red.js"></script>
+<script src="lookism.js"></script>
 <script>
 /* ====== CONFIGURAÇÃO: cole os dados do seu projeto Supabase ====== */
 const SUPABASE_URL='https://hylwmeyaffacifgopyhm.supabase.co';
@@ -562,7 +563,7 @@ const sval=(c,s)=>(+(s.ini??baseOf(s.n))||0)+(+s.pts||0);
 const migrate=c=>{if((c.fv||1)>=2)return c;
  c.legado={fv:1,em:new Date().toISOString().slice(0,10),attrs:{...(c.attrs||{})},extra:{...(c.extra||{})},skills:JSON.parse(JSON.stringify(c.skills||[]))};
  c.skills=(c.skills||[]).map(x=>({...x,ini:tot(c,x.attr)*5+(+x.pts||0),pts:0,src:'legado'}));c.fv=2;c.migrou=true;return c};
-const calc=c=>{if(c.sys==='red')return RED.calc(c);const r={};ATT.forEach(([k])=>r[k]=tot(c,k)*5);r.vida=10+2*tot(c,'RES');r.defv=tot(c,'COO')*5+(+c.defPts||0);r.defp=25+Math.floor(r.defv/2);r.ini=tot(c,'COO')*5;return r};
+const calc=c=>{if(c.sys==='red')return RED.calc(c);if(c.sys==='look')return LOOK.calc(c);const r={};ATT.forEach(([k])=>r[k]=tot(c,k)*5);r.vida=10+2*tot(c,'RES');r.defv=tot(c,'COO')*5+(+c.defPts||0);r.defp=25+Math.floor(r.defv/2);r.ini=tot(c,'COO')*5;return r};
 const newData=()=>({player:prof.name,prof:'',attrs:{FOR:2,COO:2,RES:2,RAC:2,PER:2,CON:2},extra:{},defPts:0,vidaAtual:14,pressao:0,fv:2,skills:SK.map(([n,a])=>({n,attr:a,ini:BASE[n],pts:0,src:'base'})),weapons:[],notes:''});
 const toChar=r=>migrate({...r.data,id:r.id,owner:r.owner,name:r.name,created:r.created_at||r.updated_at});
 const grade=(r,t)=>r>=96?['Falha crítica*','f']:r<=5?['Sucesso excepcional','e']:r<=t?['Sucesso','s']:['Falha','f'];
@@ -625,7 +626,7 @@ function printHTML(c){
  <div class="pf-foot">${code} · gerado em ${new Date().toLocaleDateString('pt-BR')} · uso restrito à mesa</div></div></section>`}
 function printFichas(list){
  document.getElementById('pr')?.remove();
- const el=document.createElement('div');el.id='pr';el.innerHTML=list.map(c=>c.sys==='red'?RED.printHTML(c):printHTML(c)).join('');document.body.append(el);document.body.classList.add('printing');
+ const el=document.createElement('div');el.id='pr';el.innerHTML=list.map(c=>c.sys==='red'?RED.printHTML(c):c.sys==='look'?LOOK.printHTML(c):printHTML(c)).join('');document.body.append(el);document.body.classList.add('printing');
  const end=()=>{document.body.classList.remove('printing');el.remove();removeEventListener('afterprint',end)};addEventListener('afterprint',end);
  Promise.all([...el.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>0):0)).then(()=>setTimeout(()=>window.print(),80))}
 
@@ -793,7 +794,7 @@ function livroRender(app){const M=isMaster(),caps=(M?[...LIVRO,...lvPriv]:LIVRO)
   if(b.dataset.nm){const k=b.dataset.nm,r=a=>a[Math.floor(Math.random()*a.length)];lvNomes.unshift(k==='e'?r(LNOM.e):r(LNOM[k])+' '+r(LNOM.s));lvNomes=lvNomes.slice(0,12);$('#lvn').innerHTML=lvNomes.map(x=>`<p>${esc(x)}</p>`).join('')}};
  app.onchange=e=>{if(e.target.id==='lvc'){lvCap=e.target.value;lvQ='';R()}if(e.target.id==='lvf'&&e.target.files[0])lvImport(e.target.files[0])};
  app.oninput=e=>{if(e.target.id==='lvq'){lvQ=e.target.value;const p=e.target.selectionStart;R();const n=$('#lvq');n.focus();n.setSelectionRange(p,p)}}}
-const lvHits=t=>{if(typeof LIVRO==='undefined'||!camp||camp.system==='red')return[];const M=isMaster(),caps=M?[...LIVRO,...lvPriv]:LIVRO,s=t.toLowerCase(),out=[];
+const lvHits=t=>{if(typeof LIVRO==='undefined'||!camp||camp.system==='red'||camp.system==='lookism')return[];const M=isMaster(),caps=M?[...LIVRO,...lvPriv]:LIVRO,s=t.toLowerCase(),out=[];
  for(const c of caps){for(const sec of c.s){const p=sec.p.find(x=>x.toLowerCase().includes(s));if(p)out.push([c,sec,p]);if(out.length>=60)break}if(out.length>=60)break}return out};
 const lvPalHtml=t=>{const l=lvHits(t.trim());if(!t.trim()||!l.length)return '';const s=t.trim().toLowerCase();return `<h4 style="margin-top:12px">No livro (${l.length} seção(ões))</h4>`+l.slice(0,6).map(([c,sec,p])=>{const i=p.toLowerCase().indexOf(s),a=Math.max(0,i-60);return `<div class="box" data-lv="1" style="cursor:pointer"><div class="mu">${esc(lvLabel(c))}${sec.h?' · '+esc(sec.h):''}</div><p>${a?'…':''}${esc(p.slice(a,i))}<mark>${esc(p.slice(i,i+s.length))}</mark>${esc(p.slice(i+s.length,i+s.length+120))}…</p></div>`}).join('')};
 function palette(){if(!camp||document.querySelector('.pal'))return;const E=libEntries();
@@ -801,7 +802,7 @@ function palette(){if(!camp||document.querySelector('.pal'))return;const E=libEn
  document.body.append(o);const q=o.querySelector('#pq');q.focus();
  const upd=()=>{const l=q.value.trim()?libFilter(E,'Todos',q.value):[];o.querySelector('#pl').innerHTML=q.value.trim()?libCards(l,12)+lvPalHtml(q.value):'<p class="mu">Digite para buscar talentos, poderes, rituais, itens, condições e regras.</p>';o.querySelector('#pn').textContent=q.value.trim()?(l.length>12?'12 de '+l.length+' resultados':l.length+' resultado(s)'):''};
  q.oninput=upd;upd();
- if(camp.system!=='red')Promise.all([livroLoad(),lvPrivLoad()]).then(()=>{if(document.body.contains(o))upd()}).catch(()=>{});
+ if(camp.system!=='red'&&camp.system!=='lookism')Promise.all([livroLoad(),lvPrivLoad()]).then(()=>{if(document.body.contains(o))upd()}).catch(()=>{});
  o.onclick=e=>{if(e.target===o)o.remove();if(e.target.closest('[data-lv]')){lvQ=q.value;lvTab='cap';o.remove();return go('livro')}if(e.target.id==='pall'){libQ=q.value;libCat='Todos';o.remove();go('biblioteca')}}}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palette()}if(e.key==='Escape')document.querySelector('.pal')?.remove()});
 $('#sk').onclick=palette;
@@ -816,9 +817,10 @@ function render(){
  $('#out').style.display=user?'':'none';$('#logbtn').style.display=camp&&view!=='novo'?'':'none';
  if(!user)return authView(app,nav);
  if(!camp)return campsView(app,nav);
- const isRed=camp.system==='red';
- nav.innerHTML=(isRed?RED.nav:[['agentes','Agentes'],['ameacas','Ameaças',1],['biblioteca','Biblioteca'],['livro','Livro'],['mesa','Mesa'],['tabuleiro','Tabuleiro']]).filter(x=>!x[2]||isMaster()).map(([v,t])=>`<a data-v="${v}" class="${view===v||(v==='agentes'&&view==='novo')?'on':''}">${t}</a>`).join('');
+ const isRed=camp.system==='red',isLook=camp.system==='lookism';
+ nav.innerHTML=(isRed?RED.nav:isLook?LOOK.nav:[['agentes','Agentes'],['ameacas','Ameaças',1],['biblioteca','Biblioteca'],['livro','Livro'],['mesa','Mesa'],['tabuleiro','Tabuleiro']]).filter(x=>!x[2]||isMaster()).map(([v,t])=>`<a data-v="${v}" class="${view===v||(v==='agentes'&&view==='novo')?'on':''}">${t}</a>`).join('');
  nav.onclick=e=>{if(e.target.dataset.v)go(e.target.dataset.v)};
+ if(isLook&&['agentes','novo','biblioteca'].includes(view)){if(view==='biblioteca')return LOOK.lib(app);return LOOK.agentes(app)}
  if(isRed&&['agentes','novo','biblioteca','ameacas'].includes(view)){if(view==='novo')return RED.wizard(app);if(view==='biblioteca')return RED.lib(app);if(view==='ameacas')return RED.ameacas(app);return RED.agentes(app)}
  if(view==='novo')return wizard(app);
  if(view==='agentes')return open?sheet(app):agentes(app);
@@ -842,11 +844,11 @@ async function campsView(app,nav){nav.innerHTML='';
  const {data}=await sb.from('campaigns').select('*').order('created_at');camps=data||[];
  const ids=camps.map(c=>c.id),mm=ids.length?((await sb.from('members').select('campaign_id').in('campaign_id',ids)).data||[]):[],cnt={};
  mm.forEach(m=>cnt[m.campaign_id]=(cnt[m.campaign_id]||0)+1);
- app.innerHTML=`<div class="row"><h2 class="sp">Campanhas: ${camps.length}</h2></div><div class="grid">${camps.map(c=>`<div class="card cc"><div class="mu">👥 ${cnt[c.id]||1} participante(s)</div><h2 style="font-size:20px;margin:36px 0 2px">${esc(c.name)}</h2><div class="mu">${c.system==='red'?'<b>Cyberpunk RED</b> | ':'Supernatural | '}Iniciada em ${fmt(c.created_at)} | ${c.master===user.id?'Mestre · código <b>'+c.code+'</b>':'Jogador'}</div><div class="row" style="margin-top:10px"><button class="pr" data-e="${c.id}">Acessar</button><span class="sp"></span>${c.master===user.id?`<button class="x" data-dc="${c.id}" title="Excluir campanha">✕</button>`:''}</div></div>`).join('')||'<p class="mu">Você ainda não está em nenhuma campanha.</p>'}</div><br>
- <div class="row camp2"><div class="card sp"><h3>Nova campanha (você será o mestre)</h3><div class="seg" id="csys" style="margin-bottom:8px"><button class="sg on" data-sy="supernatural">Supernatural</button><button class="sg" data-sy="red">Cyberpunk RED</button></div><div class="row"><input id="cn" placeholder="Nome da campanha" style="flex:1"><button class="pr" id="cc">Criar</button></div></div>
+ app.innerHTML=`<div class="row"><h2 class="sp">Campanhas: ${camps.length}</h2></div><div class="grid">${camps.map(c=>`<div class="card cc"><div class="mu">👥 ${cnt[c.id]||1} participante(s)</div><h2 style="font-size:20px;margin:36px 0 2px">${esc(c.name)}</h2><div class="mu">${c.system==='red'?'<b>Cyberpunk RED</b> | ':c.system==='lookism'?'<b>Lookism RPG</b> | ':'Supernatural | '}Iniciada em ${fmt(c.created_at)} | ${c.master===user.id?'Mestre · código <b>'+c.code+'</b>':'Jogador'}</div><div class="row" style="margin-top:10px"><button class="pr" data-e="${c.id}">Acessar</button><span class="sp"></span>${c.master===user.id?`<button class="x" data-dc="${c.id}" title="Excluir campanha">✕</button>`:''}</div></div>`).join('')||'<p class="mu">Você ainda não está em nenhuma campanha.</p>'}</div><br>
+ <div class="row camp2"><div class="card sp"><h3>Nova campanha (você será o mestre)</h3><div class="seg" id="csys" style="margin-bottom:8px"><button class="sg on" data-sy="supernatural">Supernatural</button><button class="sg" data-sy="red">Cyberpunk RED</button><button class="sg" data-sy="lookism">Lookism RPG</button></div><div class="row"><input id="cn" placeholder="Nome da campanha" style="flex:1"><button class="pr" id="cc">Criar</button></div></div>
  <div class="card sp"><h3>Entrar com código</h3><div class="row"><input id="jc" placeholder="Código de 6 letras" style="flex:1"><button id="jj">Entrar</button></div></div></div>`;
  app.onclick=async e=>{const d=e.target.dataset;if(d.e)enter(d.e);if(d.dc&&await ask('Excluir a campanha e TODAS as fichas dela? Isso não pode ser desfeito.')){if(await delRow('campaigns',d.dc))campsView(app,nav)}};
- $('#cc').onclick=async()=>{const n=$('#cn').value.trim();if(!n)return alert('Dê um nome à campanha.');const sy=document.querySelector('#csys .on').dataset.sy;const r=await sb.rpc('create_campaign',sy==='red'?{p_name:n,p_system:'red'}:{p_name:n});r.error?alert(sy==='red'&&/function|p_system|schema cache/i.test(r.error.message)?'Para criar campanha de Cyberpunk RED, rode o arquivo red.sql no Supabase (SQL Editor) uma vez.':r.error.message):enter(r.data)};
+ $('#cc').onclick=async()=>{const n=$('#cn').value.trim();if(!n)return alert('Dê um nome à campanha.');const sy=document.querySelector('#csys .on').dataset.sy;const r=await sb.rpc('create_campaign',sy!=='supernatural'?{p_name:n,p_system:sy}:{p_name:n});r.error?alert(sy!=='supernatural'&&/function|p_system|schema cache|check/i.test(r.error.message)?(sy==='red'?'Para criar campanha de Cyberpunk RED, rode o arquivo red.sql no Supabase (SQL Editor) uma vez.':'Para criar campanha de Lookism RPG, rode o arquivo 11_lookism.sql no Supabase (SQL Editor) uma vez.'):r.error.message):enter(r.data)};
  $('#csys').onclick=e=>{const b=e.target.closest('[data-sy]');if(!b)return;document.querySelectorAll('#csys button').forEach(x=>x.classList.toggle('on',x===b))};
  $('#jj').onclick=async()=>{const r=await sb.rpc('join_campaign',{p_code:$('#jc').value});r.error?alert(r.error.message):enter(r.data)}}
 async function enter(id){
