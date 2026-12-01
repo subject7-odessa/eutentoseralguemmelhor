@@ -15,6 +15,35 @@ const names=n=>sec(n).c.map(x=>x.n);
 const find=(n,nome)=>{const k=norm(nome);return sec(n).c.find(x=>norm(x.n)===k)};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 
+/* ---------------- janelas próprias (HUD) ---------------- */
+const msg=t=>{const o=document.createElement('div');o.className='modal';o.innerHTML=`<div class="card"><p>${esc(t)}</p><div class="row"><span class="sp"></span><button class="pr">OK</button></div></div>`;o.onclick=e=>{if(e.target===o||e.target.closest('button'))o.remove()};document.body.append(o)};
+const POOL={talentos:[2,3],artes:[8,9],treinadores:[7],desv:[5],cla:[6]};
+const TIT={talentos:'Adicionar talentos (habilidades)',artes:'Adicionar artes marciais',treinadores:'Adicionar treinadores',desv:'Adicionar desvantagens',cla:'Escolher clã'};
+function pick(c,key,after){
+ let tab='Do guia',qq='';const o=document.createElement('div');o.className='modal';const pool=POOL[key].flatMap(n=>sec(n).c);
+ const add=(n,x)=>{
+  if(key==='cla'){c.cla=n;return true}
+  if(c[key].some(y=>norm(y.n)===norm(n))){
+   if(key==='artes'){const y=c[key].find(y=>norm(y.n)===norm(n));if((+y.nv||1)>=4){msg('Essa arte já está no Nv 4.');return false}y.nv=(+y.nv||1)+1;msg(n+' já estava na ficha: sobe para o Nv '+y.nv+'.');return true}
+   msg('Esse item já está na ficha.');return false}
+  const it={n};if(key==='talentos'||key==='artes')it.nv=1;if(x&&x.src)it.src=x.src;if(x&&x.d)it.d=x.d;c[key].push(it);return true};
+ const draw=()=>{const k=norm(qq);
+  const body=tab==='Do guia'?`<div class="row" style="margin:8px 0"><input id="pq" placeholder="Buscar…" value="${esc(qq)}" style="flex:1"></div>`+(pool.map((x,i)=>({x,i})).filter(({x})=>!k||norm(x.n+' '+x.txt).includes(k)).map(({x,i})=>`<details class="xc"><summary><span class="sp"><b>${esc(x.n)}</b><br><span class="mu">${esc([x.src,...(x.tags||[]),x.pct?x.pct+'%':''].filter(Boolean).join(' · '))}</span></span><button class="pr" data-i="${i}">+</button></summary><div class="xb"><p>${esc(x.txt).replace(' ‖ Nv 3: ','<br><b>Nv 3:</b> ')}</p></div></details>`).join('')||'<p class="mu">Nada encontrado.</p>')
+  :`<p class="mu">Item livre, fora do guia.</p><input id="fn" placeholder="Nome" style="width:100%"><textarea id="fd" rows="4" placeholder="Descrição" style="width:100%;margin-top:6px"></textarea><br><button class="pr" id="fadd" style="margin-top:6px">Adicionar</button>`;
+  o.innerHTML=`<div class="card mbox"><div class="row"><h2 class="sp" style="font-size:20px">${TIT[key]}</h2><button class="x" data-x="1">✕</button></div><div class="tabs" style="margin-top:8px">${['Do guia','Livre'].map(t=>`<a data-tab="${t}" class="${t===tab?'on':''}">${t}</a>`).join('')}</div>${body}</div>`;
+  const pq=o.querySelector('#pq');if(pq)pq.oninput=e=>{qq=e.target.value;const p=e.target.selectionStart;draw();const n=o.querySelector('#pq');n.focus();n.setSelectionRange(p,p)}};
+ o.onclick=e=>{const d=e.target.dataset,b=e.target.closest('button');
+  if(d.x||e.target===o)return o.remove();if(d.tab){tab=d.tab;qq='';return draw()}
+  if(b&&b.dataset.i!=null){e.preventDefault();const x=pool[+b.dataset.i];if(add(x.n,x)){after();if(key==='cla')o.remove()}}
+  if(b&&b.id==='fadd'){const n=o.querySelector('#fn').value.trim();if(!n)return msg('Dê um nome ao item.');if(add(n,{d:o.querySelector('#fd').value.trim()})){after();o.remove()}}};
+ draw();document.body.append(o)}
+/* custo de treino (guia, seção 13 e rework v7) */
+const NVX={talentos:[150,400,800],artes:[100,300,600]};
+const custoNv=(c,key,x)=>{let v=NVX[key][(+x.nv||1)-1];if(v==null)return null;const g=POOL[key].map(n=>find(n,x.n)).find(Boolean);
+ if(key==='talentos'&&g&&(g.tags||[]).includes('Genética'))v*=1.5;if(x.tr)v*=.75;if(norm(c.cla)==='hwang')v*=2/3;return Math.ceil(v-1e-9)};
+const custoAt=(c,k)=>{const b=+c.att[k]||0;return b<=5?30:b<=8?50:b<=10?70:100};
+const tetoAt=c=>norm(c.cla)==='hwang'?13:12;
+
 /* ---------------- regras ---------------- */
 const tot=(c,k)=>(+((c.att||{})[k])||0)+(+((c.bon||{})[k])||0);
 const hpMax=c=>50+tot(c,'RES')*5;
@@ -28,7 +57,7 @@ const setPath=(o,p,v)=>{const a=p.split('.');let t=o;a.slice(0,-1).forEach(k=>t=
 /* ---------------- lista de personagens ---------------- */
 async function criar(nome){
  const {data,error}=await sb.from('characters').insert({campaign_id:camp.id,owner:user.id,name:nome,data:blank(nome)}).select().single();
- if(error)return alert(error.message);
+ if(error)return msg(error.message);
  if(!chars.find(x=>x.id===data.id))chars.push(toChar(data));go('agentes',data.id)}
 function cardList(app){
  const list=chars.filter(vis);
@@ -38,7 +67,7 @@ function cardList(app){
  <div class="bar"><i style="width:${clamp(100*c.vidaAtual/hp,0,100)}%"></i></div><div class="mu">HP ${c.vidaAtual} / ${hp}</div>
  <div class="bar"><i style="width:${clamp(100*c.energiaAtual/en,0,100)}%;background-color:#3b7dd8"></i></div><div class="mu">Energia ${c.energiaAtual} / ${en}</div>
  <div class="row" style="margin-top:8px"><button class="pr" data-o="${c.id}">Acessar ficha</button><span class="sp"></span>${canEdit(c)?`<button class="x" data-del="${c.id}" title="Excluir">✕</button>`:''}</div></div>`}).join('')||'<p class="mu">Nenhum personagem ainda. Crie o primeiro!</p>'}</div>`;
- const go1=()=>{const n=$('#lknome').value.trim();if(!n)return alert('Dê um nome ao personagem.');criar(n)};
+ const go1=()=>{const n=$('#lknome').value.trim();if(!n)return msg('Dê um nome ao personagem.');criar(n)};
  $('#lknome').onkeydown=e=>{if(e.key==='Enter')go1()};
  app.onclick=async e=>{const b=e.target.closest('[data-o],[data-del],#lknovo');if(!b)return;
   if(b.id==='lknovo')return go1();if(b.dataset.o)return go('agentes',b.dataset.o);
@@ -46,32 +75,32 @@ function cardList(app){
 
 /* ---------------- ficha ---------------- */
 function listBox(c,key,titulo,secN,ed,nv){
- const cat=names(secN);
- return `<div class="card"><h3>${titulo}</h3>${c[key].map((x,i)=>{const g=find(secN,x.n);return `<div style="margin:8px 0;border-bottom:1px solid var(--ln);padding-bottom:6px"><div class="row"><b class="sp">${esc(x.n)}</b>${nv?`<select data-nv="${key}:${i}"${ed?'':' disabled'}>${[1,2,3,4].map(n=>`<option value="${n}"${(+x.nv||1)===n?' selected':''}>Nv ${n}${key==='artes'?' · '+NVN[n-1]:''}</option>`).join('')}</select>`:''}${ed?`<button class="x" data-rm="${key}:${i}">✕</button>`:''}</div>
- ${g?`<div class="mu" style="font-size:13px">${esc(String(g.txt||'').split(' ‖ ')[0]).slice(0,420)}</div>`:''}
- ${key==='artes'?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${COST.slice(0,+x.nv||1).map((p,j)=>`<button data-gp="${i}:${j}">Golpe ${j+1} · ${p} En.</button>`).join('')}</div>`:''}</div>`}).join('')||'<p class="mu">Nenhum.</p>'}
- ${ed?`<div class="row"><input list="dl-${key}" data-add="${key}" placeholder="Nome (escolha ou digite)" style="flex:1"><button data-addb="${key}">Adicionar</button></div><datalist id="dl-${key}">${cat.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`:''}</div>`}
+ return `<div class="card"><div class="row"><h3 class="sp">${titulo}</h3>${ed?`<button class="pr" data-pick="${key}">+ Adicionar</button>`:''}</div>${c[key].map((x,i)=>{const g=POOL[key].map(n=>find(n,x.n)).find(Boolean),cu=nv?custoNv(c,key,x):null,N=+x.nv||1;return `<div style="margin:8px 0;border-bottom:1px solid var(--ln);padding-bottom:6px"><div class="row"><b class="sp">${esc(x.n)}</b>${nv?`<span class="row" style="gap:4px"><button data-nvd="${key}:${i}:-1"${ed&&N>1?'':' disabled'}>−</button><b>Nv ${N}${key==='artes'?' · '+NVN[N-1]:''}</b><button data-nvd="${key}:${i}:1"${ed&&N<4?'':' disabled'}>+</button></span>`:''}${ed?`<button class="x" data-rm="${key}:${i}">✕</button>`:''}</div>
+ ${g?`<details class="xc"><summary><span class="mu">${esc([g.src,...(g.tags||[])].filter(Boolean).join(' · ')||'Descrição')}</span></summary><div class="xb"><p>${esc(g.txt).replace(' ‖ Nv 3: ','<br><b>Nv 3:</b> ')}</p></div></details>`:x.d?`<div class="mu" style="font-size:13px">${esc(x.d)}</div>`:''}
+ ${nv&&ed?`<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px"><label class="mu"><input type="checkbox" data-tr="${key}:${i}"${x.tr?' checked':''}> treinador tem (−25% XP)</label><span class="sp"></span>${cu!=null?`<button data-train="${key}:${i}"${(+c.xp||0)>=cu?'':' disabled'}>Treinar → Nv ${N+1} · ${cu} XP</button>`:'<span class="mu">Nível máximo</span>'}</div>`:''}
+ ${key==='artes'?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${COST.slice(0,N).map((p,j)=>`<button data-gp="${i}:${j}">Golpe ${j+1} · ${p} En.</button>`).join('')}</div>`:''}</div>`}).join('')||'<p class="mu">Nenhum.</p>'}</div>`}
 function sheet(app){
  const c=chars.find(x=>x.id===open);if(!c||!vis(c)){open=null;return cardList(app)}
  if(!window.LOOK_DADOS){app.innerHTML='<p class="mu">Carregando…</p>';return dados().then(()=>{if(open===c.id&&view==='agentes')sheet(app)}).catch(e=>{app.innerHTML=`<p>${esc(e.message)}</p>`})}
  fix(c);const ed=canEdit(c),dis=ed?'':' disabled',hp=hpMax(c),en=enMax(c),p=pts(c);
  const num=(f,v,x)=>`<input type="number" data-f="${f}" value="${esc(v)}"${dis} ${x||''}>`,txt=(f,v,ph)=>`<input data-f="${f}" value="${esc(v||'')}" placeholder="${ph||''}"${dis}>`;
  app.innerHTML=`<div class="row"><button data-a="voltar">← Personagens</button><span class="sp"></span><button data-a="print">PDF da ficha</button></div><br>
- <div class="card"><div class="row"><div class="av">${avIn(c)}</div><div class="sp"><input data-f="name" value="${esc(c.name)}"${dis} style="font-size:20px;width:100%"><div class="row" style="margin-top:6px">${txt('player',c.player,'Jogador')}${txt('idade',c.idade,'Idade')}${txt('peso',c.peso,'Peso')}${txt('altura',c.altura,'Altura')}</div></div></div>${ed?'<div style="margin-top:6px"><input type="file" id="lkfoto" accept="image/*"></div>':''}</div>
+ <div class="card"><div class="row"><div class="av">${avIn(c)}</div><div class="sp"><input data-f="name" value="${esc(c.name)}"${dis} style="font-size:20px;width:100%"><div class="row" style="margin-top:6px">${txt('player',c.player,'Jogador')}${txt('idade',c.idade,'Idade')}${txt('peso',c.peso,'Peso')}${txt('altura',c.altura,'Altura')}</div></div></div>${ed?'<div style="margin-top:6px"><label class="pr" style="display:inline-block;padding:6px 12px;cursor:pointer">Trocar foto<input type="file" id="lkfoto" accept="image/*" hidden></label></div>':''}</div>
  <div class="grid" style="margin-top:10px"><div class="card"><h3>HP</h3><div class="bar"><i style="width:${clamp(100*c.vidaAtual/hp,0,100)}%"></i></div><div class="row">${num('vidaAtual',c.vidaAtual,'min="0" max="'+hp+'"')}<span class="mu">/ ${hp} (50 + Resistência × 5)</span></div></div>
  <div class="card"><h3>Energia</h3><div class="bar"><i style="width:${clamp(100*c.energiaAtual/en,0,100)}%;background-color:#3b7dd8"></i></div><div class="row">${num('energiaAtual',c.energiaAtual,'min="0" max="'+en+'"')}<span class="mu">/ ${en} (20 + RES × 2 + INT × 2)</span></div></div>
  <div class="card"><h3>Experiência</h3>${num('xp',c.xp,'min="0"')}<div class="mu">Custos de XP: Guia, seção 23.</div></div></div>
  <div class="card" style="margin-top:10px"><h3>Atributos</h3><div class="mu">Distribua 20 pontos (mín. 2, máx. 8 cada). Distribuídos: <b${p!==20?' style="color:var(--rd)"':''}>${p}/20</b> · bônus de clã, treinador, habilidade e desvantagem entram na coluna Bônus.</div>
- <div class="grid" style="margin-top:8px">${ATT.map(([k,n])=>`<div class="card" style="text-align:center"><b>${n}</b><div class="row"><label class="mu">Base ${num('att.'+k,(c.att[k]||0),'min="2" max="8"')}</label><label class="mu">Bônus ${num('bon.'+k,(c.bon[k]||0))}</label></div><div style="font-size:28px">${tot(c,k)}</div><button data-rs="${k}">🎲 Teste de ${n}</button></div>`).join('')}</div>
+ <div class="grid" style="margin-top:8px">${ATT.map(([k,n])=>`<div class="card" style="text-align:center"><b>${n}</b><div class="row"><label class="mu">Base ${num('att.'+k,(c.att[k]||0),'min="2" max="8"')}</label><label class="mu">Bônus ${num('bon.'+k,(c.bon[k]||0))}</label></div><div style="font-size:28px">${tot(c,k)}</div><button data-rs="${k}">🎲 Teste de ${n}</button>${ed?`<br><button data-ta="${k}" style="margin-top:4px"${(+c.att[k]||0)<tetoAt(c)&&(+c.xp||0)>=custoAt(c,k)?'':' disabled'}>Treinar +1 · ${custoAt(c,k)} XP</button>`:''}</div>`).join('')}</div><div class="row mu" style="margin-top:6px"><span class="sp">Treino: 2 ações por sessão de tempo livre (teto natural ${tetoAt(c)}). Ações usadas: <b>${+c.acoes||0}/2</b></span>${ed?'<button data-a="sessao">Nova sessão de tempo livre</button>':''}</div>
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="pr" data-a="basico">Golpe básico (1d10 + Força)</button><button data-a="rodada">+5 Energia (rodada sem atacar)</button><button data-a="descanso">Descanso longo</button></div></div>
- <div class="card" style="margin-top:10px"><h3>Clã</h3><input list="dl-cla" data-f="cla" value="${esc(c.cla||'')}" placeholder="Sem clã"${dis}><datalist id="dl-cla">${names(6).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${(()=>{const g=find(6,c.cla);return g?`<div class="mu" style="margin-top:6px">${esc(String(g.txt).replace(' ‖ Nv 3: ',' · ')).slice(0,500)}</div>`:''})()}</div>
+ <div class="card" style="margin-top:10px"><div class="row"><h3 class="sp">Clã: ${esc(c.cla||'Sem clã')}</h3>${ed?`<button class="pr" data-pick="cla">Escolher clã</button>${c.cla?'<button class="x" data-rm="cla:0">✕</button>':''}`:''}</div>${(()=>{const g=find(6,c.cla);return g?`<div class="mu" style="margin-top:6px">${esc(String(g.txt).replace(' ‖ Nv 3: ',' · ')).slice(0,700)}</div>`:''})()}</div>
  <div class="grid" style="margin-top:10px">${listBox(c,'talentos','Talentos (habilidades)',2,ed,1)}${listBox(c,'artes','Artes marciais',8,ed,1)}${listBox(c,'treinadores','Treinadores',7,ed,0)}${listBox(c,'desv','Desvantagens',5,ed,0)}</div>
  <div class="card" style="margin-top:10px"><h3>Anotações</h3><textarea data-f="notes" rows="6" style="width:100%"${dis}>${esc(c.notes||'')}</textarea></div>`;
  const done=()=>{save(c);sheet(app)};
  app.onchange=async e=>{const t=e.target;
-  if(t.id==='lkfoto'&&t.files[0]){try{c.foto=await fotoResize(t.files[0]);done()}catch(er){alert(er.message)}return}
+  if(t.dataset.tr){const [k,i]=t.dataset.tr.split(':');c[k][+i].tr=t.checked;return done()}
+  if(t.id==='lkfoto'&&t.files[0]){try{c.foto=await fotoResize(t.files[0]);done()}catch(er){msg(er.message)}return}
   if(t.dataset.f){let v=t.type==='number'?(t.value===''?0:+t.value):t.value;setPath(c,t.dataset.f,v);if(t.dataset.f==='name')c.name=String(v);done();return}
-  if(t.dataset.nv){const [k,i]=t.dataset.nv.split(':');c[k][+i].nv=+t.value;done()}};
+  };
  app.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.a==='voltar')return go('agentes');
   if(d.a==='print')return printFichas([c]);
@@ -79,9 +108,16 @@ function sheet(app){
   if(d.a==='basico'){const r=d10(),f=tot(c,'FOR');return post(c,'Golpe básico (dano)',{kind:'red',total:r+f,res:'',cls:'',expr:`1d10 [${r}] + FOR ${f}`,note:'Multiplicadores valem sobre o dano base do golpe.'})}
   if(d.a==='rodada'){c.energiaAtual=clamp(c.energiaAtual+5,0,en);return done()}
   if(d.a==='descanso'){c.energiaAtual=en;c.vidaAtual=clamp(c.vidaAtual+Math.floor(hp*.25),0,hp);return done()}
-  if(d.rm){const [k,i]=d.rm.split(':');c[k].splice(+i,1);return done()}
-  if(d.addb){const inp=app.querySelector(`[data-add="${d.addb}"]`),n=inp.value.trim();if(!n)return;const o={n};if(d.addb==='talentos'||d.addb==='artes')o.nv=1;c[d.addb].push(o);return done()}
-  if(d.gp){const [i,j]=d.gp.split(':').map(Number),a=c.artes[i],custo=COST[j];if(c.energiaAtual<custo)return alert(`Energia insuficiente (${c.energiaAtual}/${custo}).`);c.energiaAtual-=custo;save(c);
+  if(d.rm){const [k,i]=d.rm.split(':');if(k==='cla')c.cla='';else c[k].splice(+i,1);return done()}
+  if(d.pick)return pick(c,d.pick,done);
+  if(d.nvd){const [k,i,s]=d.nvd.split(':');const x=c[k][+i];x.nv=clamp((+x.nv||1)+(+s),1,4);return done()}
+  if(d.a==='sessao'){c.acoes=0;return done()}
+  if(d.ta||d.train){if((+c.acoes||0)>=2)return msg('Sem ações de treino nesta sessão (2 por sessão). Use "Nova sessão de tempo livre".');
+   if(d.ta){const k=d.ta,cu=custoAt(c,k);if((+c.xp||0)<cu)return msg('XP insuficiente.');c.att[k]=(+c.att[k]||0)+1;c.xp-=cu}
+   else{const [k,i]=d.train.split(':'),x=c[k][+i],cu=custoNv(c,k,x);if(cu==null||(+c.xp||0)<cu)return msg('XP insuficiente.');c.xp-=cu;x.nv=(+x.nv||1)+1}
+   c.acoes=(+c.acoes||0)+1;return done()}
+  
+  if(d.gp){const [i,j]=d.gp.split(':').map(Number),a=c.artes[i],custo=COST[j];if(c.energiaAtual<custo)return msg(`Energia insuficiente (${c.energiaAtual}/${custo}).`);c.energiaAtual-=custo;save(c);
    await post(c,`${a.n}: golpe ${j+1}`,{kind:'red',total:custo,res:'',cls:'',expr:`Gasta ${custo} de Energia`,note:j===3?'Golpe de Nv 4: só uma vez por combate.':''});return sheet(app)}}}
 
 /* ---------------- biblioteca (guia) ---------------- */
@@ -109,6 +145,6 @@ function printHTML(c){fix(c);const e=esc,L=a=>a.map(x=>e(x.n)+(x.nv?' (Nv '+x.nv
  <h3>Anotações</h3><p class="pf-it" style="white-space:pre-wrap">${e(c.notes||'')}</p></div></section>`}
 
 const agentes=app=>open?sheet(app):cardList(app);
-return {is:()=>!!camp&&camp.system==='lookism',agentes,lib,calc,printHTML,
- nav:[['agentes','Personagens'],['biblioteca','Guia'],['mesa','Mesa'],['tabuleiro','Tabuleiro']]}
+return {is:()=>!!camp&&camp.system==='lookism',agentes,lib,calc,printHTML,tot,find,sec,msg,norm,fix,
+ nav:[['agentes','Personagens'],['combate','Combate'],['biblioteca','Guia'],['mesa','Mesa'],['tabuleiro','Tabuleiro']]}
 })();

@@ -1,8 +1,8 @@
 /* Arquivo Sombrio: cache simples para abrir mais rápido e funcionar mesmo com sinal ruim.
    Estratégia: tenta a rede primeiro (você sempre recebe a versão nova) e, se a rede falhar ou demorar, usa a cópia guardada.
    Chamadas ao Supabase e a outros sites nunca passam por aqui. */
-const VERSAO='arquivo-sombrio-v2';
-const BASE=['./','index.html','catalogo.js','red.js','lookism.js','lookism_dados.js','tabuleiro.js','manifest.webmanifest','icon-192.png'];
+const VERSAO='arquivo-sombrio-v3';
+const BASE=['./','index.html','catalogo.js','red.js','lookism.js','lookism_combate.js','lookism_dados.js','tabuleiro.js','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSAO).then(c=>Promise.allSettled(BASE.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSAO).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
