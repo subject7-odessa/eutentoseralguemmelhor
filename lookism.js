@@ -37,21 +37,34 @@ function pick(c,key,after){
   if(b&&b.dataset.i!=null){e.preventDefault();const x=pool[+b.dataset.i];if(add(x.n,x)){after();if(key==='cla')o.remove()}}
   if(b&&b.id==='fadd'){const n=o.querySelector('#fn').value.trim();if(!n)return msg('Dê um nome ao item.');if(add(n,{d:o.querySelector('#fd').value.trim()})){after();o.remove()}}};
  draw();document.body.append(o)}
-/* custo de treino (guia, seção 13 e rework v7) */
-const NVX={talentos:[150,400,800],artes:[100,300,600]};
-const custoNv=(c,key,x)=>{let v=NVX[key][(+x.nv||1)-1];if(v==null)return null;const g=POOL[key].map(n=>find(n,x.n)).find(Boolean);
- if(key==='talentos'&&g&&(g.tags||[]).includes('Genética'))v*=1.5;if(x.tr)v*=.75;if(norm(c.cla)==='hwang')v*=2/3;return Math.ceil(v-1e-9)};
-const custoAt=(c,k)=>{const b=+c.att[k]||0;return b<=5?30:b<=8?50:b<=10?70:100};
-const tetoAt=c=>norm(c.cla)==='hwang'?13:12;
+/* treino: Seção 13, patch V7 (Progresso, Desgaste e XP pago só ao fechar o nível) */
+const BAND=[[5,2,30],[10,3,50],[15,5,100],[20,7,150],[25,9,250],[30,11,400],[35,13,600],[40,15,900],[44,18,1300]];
+const TAB={artes:[[3,100],[5,300],[8,600]],talentos:[[4,150],[6,400],[10,800]]};
+const metaAt=(c,k)=>{const b=BAND.find(b=>(+c.att[k]||0)<=b[0]);return b?{p:b[1],xp:b[2]}:null};
+const metaIt=(c,key,x)=>{const t=TAB[key][(+x.nv||1)-1];if(!t)return null;let [p,xp]=t;
+ if(key==='talentos'){const g=POOL[key].map(n=>find(n,x.n)).find(Boolean);if(g&&(g.tags||[]).includes('Genética')){p=Math.ceil(p*1.5);xp=Math.ceil(xp*1.5)}}
+ if(key==='artes'&&norm(c.cla)==='hwang')xp=Math.ceil(xp*2/3);return {p,xp}};
+function treinar(c,tipo,ref,intenso){
+ const at=tipo==='att',[key,i]=at?[ref]:ref.split(':'),x=at?null:c[key][+i],m=at?metaAt(c,key):metaIt(c,key,x);
+ if(!m)return msg(at?'Em 45 o atributo não evolui mais por treino comum.':'Nível máximo.');
+ let cur=at?(+c.pa[key]||0):(+x.pg||0);
+ if(cur<m.p){
+  if((+c.acoes||0)>=2)return msg('Sem ações de treino nesta sessão (2 por sessão).');
+  let add=1+(!at&&key==='artes'&&x.tr?1:0);
+  if(intenso){if(!at)return msg('Treino intenso só vale para atributos.');if(c.intenso)return msg('Treino intenso: no máximo 1 por sessão.');add=2;c.desg=(+c.desg||0)+1;c.intenso=1;if(c.desg>=5)c.les[key]=1}
+  c.acoes=(+c.acoes||0)+1;cur+=add}
+ if(cur>=m.p){if((+c.xp||0)<m.xp){cur=m.p;msg(`Meta cumprida. Falta XP para fechar o nível: ${m.xp-(+c.xp||0)}.`)}
+  else{c.xp-=m.xp;cur-=m.p;if(at)c.att[key]=(+c.att[key]||0)+1;else x.nv=(+x.nv||1)+1;if(!at)delete x.pg}}
+ if(at)c.pa[key]=cur;else if(x.pg!==undefined||cur)x.pg=cur}
 
 /* ---------------- regras ---------------- */
-const tot=(c,k)=>(+((c.att||{})[k])||0)+(+((c.bon||{})[k])||0);
+const tot=(c,k)=>(+((c.att||{})[k])||0)+(+((c.bon||{})[k])||0)-((+c.desg||0)>=3?1:0)-((c.les||{})[k]?2:0);
 const hpMax=c=>50+tot(c,'RES')*5;
 const enMax=c=>20+tot(c,'RES')*2+tot(c,'INT')*2;
 const calc=c=>({vida:hpMax(c),energia:enMax(c),ini:tot(c,'VEL')});
 const pts=c=>ATT.reduce((a,[k])=>a+(+((c.att||{})[k])||0),0);
 const blank=nome=>{const c={sys:'look',fv:2,player:(prof&&prof.name)||'',idade:'',peso:'',altura:'',att:{FOR:5,VEL:5,INT:5,RES:5},bon:{FOR:0,VEL:0,INT:0,RES:0},xp:0,cla:'',treinadores:[],desv:[],talentos:[],artes:[],notes:''};c.vidaAtual=hpMax(c);c.energiaAtual=enMax(c);return c};
-const fix=c=>{c.att=c.att||{};c.bon=c.bon||{};['treinadores','desv','talentos','artes'].forEach(k=>c[k]=c[k]||[]);c.vidaAtual=clamp(+c.vidaAtual||0,0,hpMax(c));c.energiaAtual=clamp(+c.energiaAtual||0,0,enMax(c))};
+const fix=c=>{c.pa=c.pa||{};c.les=c.les||{};c.att=c.att||{};c.bon=c.bon||{};['treinadores','desv','talentos','artes'].forEach(k=>c[k]=c[k]||[]);c.vidaAtual=clamp(+c.vidaAtual||0,0,hpMax(c));c.energiaAtual=clamp(+c.energiaAtual||0,0,enMax(c))};
 const setPath=(o,p,v)=>{const a=p.split('.');let t=o;a.slice(0,-1).forEach(k=>t=t[k]=t[k]||{});t[a[a.length-1]]=v};
 
 /* ---------------- lista de personagens ---------------- */
@@ -75,9 +88,9 @@ function cardList(app){
 
 /* ---------------- ficha ---------------- */
 function listBox(c,key,titulo,secN,ed,nv){
- return `<div class="card"><div class="row"><h3 class="sp">${titulo}</h3>${ed?`<button class="pr" data-pick="${key}">+ Adicionar</button>`:''}</div>${c[key].map((x,i)=>{const g=POOL[key].map(n=>find(n,x.n)).find(Boolean),cu=nv?custoNv(c,key,x):null,N=+x.nv||1;return `<div style="margin:8px 0;border-bottom:1px solid var(--ln);padding-bottom:6px"><div class="row"><b class="sp">${esc(x.n)}</b>${nv?`<span class="row" style="gap:4px"><button data-nvd="${key}:${i}:-1"${ed&&N>1?'':' disabled'}>−</button><b>Nv ${N}${key==='artes'?' · '+NVN[N-1]:''}</b><button data-nvd="${key}:${i}:1"${ed&&N<4?'':' disabled'}>+</button></span>`:''}${ed?`<button class="x" data-rm="${key}:${i}">✕</button>`:''}</div>
+ return `<div class="card"><div class="row"><h3 class="sp">${titulo}</h3>${ed?`<button class="pr" data-pick="${key}">+ Adicionar</button>`:''}</div>${c[key].map((x,i)=>{const g=POOL[key].map(n=>find(n,x.n)).find(Boolean),N=+x.nv||1;return `<div style="margin:8px 0;border-bottom:1px solid var(--ln);padding-bottom:6px"><div class="row"><b class="sp">${esc(x.n)}</b>${nv?`<span class="row" style="gap:4px"><button data-nvd="${key}:${i}:-1"${ed&&N>1?'':' disabled'}>−</button><b>Nv ${N}${key==='artes'?' · '+NVN[N-1]:''}</b><button data-nvd="${key}:${i}:1"${ed&&N<4?'':' disabled'}>+</button></span>`:''}${ed?`<button class="x" data-rm="${key}:${i}">✕</button>`:''}</div>
  ${g?`<details class="xc"><summary><span class="mu">${esc([g.src,...(g.tags||[])].filter(Boolean).join(' · ')||'Descrição')}</span></summary><div class="xb"><p>${esc(g.txt).replace(' ‖ Nv 3: ','<br><b>Nv 3:</b> ')}</p></div></details>`:x.d?`<div class="mu" style="font-size:13px">${esc(x.d)}</div>`:''}
- ${nv&&ed?`<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px"><label class="mu"><input type="checkbox" data-tr="${key}:${i}"${x.tr?' checked':''}> treinador tem (−25% XP)</label><span class="sp"></span>${cu!=null?`<button data-train="${key}:${i}"${(+c.xp||0)>=cu?'':' disabled'}>Treinar → Nv ${N+1} · ${cu} XP</button>`:'<span class="mu">Nível máximo</span>'}</div>`:''}
+ ${nv&&ed?(()=>{const m=key==='artes'||key==='talentos'?metaIt(c,key,x):null;return `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px">${key==='artes'?`<label class="mu"><input type="checkbox" data-tr="${key}:${i}"${x.tr?' checked':''}> treinador da arte (+1 Progresso)</label>`:''}<span class="sp"></span>${m?`<span class="mu">Progresso ${+x.pg||0}/${m.p} · XP ${m.xp}</span><button data-train="${key}:${i}">${(+x.pg||0)>=m.p?'Fechar nível':'Treinar (1 ação)'}</button>`:'<span class="mu">Nível máximo</span>'}</div>`})():''}
  ${key==='artes'?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${COST.slice(0,N).map((p,j)=>`<button data-gp="${i}:${j}">Golpe ${j+1} · ${p} En.</button>`).join('')}</div>`:''}</div>`}).join('')||'<p class="mu">Nenhum.</p>'}</div>`}
 function sheet(app){
  const c=chars.find(x=>x.id===open);if(!c||!vis(c)){open=null;return cardList(app)}
@@ -90,7 +103,7 @@ function sheet(app){
  <div class="card"><h3>Energia</h3><div class="bar"><i style="width:${clamp(100*c.energiaAtual/en,0,100)}%;background-color:#3b7dd8"></i></div><div class="row">${num('energiaAtual',c.energiaAtual,'min="0" max="'+en+'"')}<span class="mu">/ ${en} (20 + RES × 2 + INT × 2)</span></div></div>
  <div class="card"><h3>Experiência</h3>${num('xp',c.xp,'min="0"')}<div class="mu">Custos de XP: Guia, seção 23.</div></div></div>
  <div class="card" style="margin-top:10px"><h3>Atributos</h3><div class="mu">Distribua 20 pontos (mín. 2, máx. 8 cada). Distribuídos: <b${p!==20?' style="color:var(--rd)"':''}>${p}/20</b> · bônus de clã, treinador, habilidade e desvantagem entram na coluna Bônus.</div>
- <div class="grid" style="margin-top:8px">${ATT.map(([k,n])=>`<div class="card" style="text-align:center"><b>${n}</b><div class="row"><label class="mu">Base ${num('att.'+k,(c.att[k]||0),'min="2" max="8"')}</label><label class="mu">Bônus ${num('bon.'+k,(c.bon[k]||0))}</label></div><div style="font-size:28px">${tot(c,k)}</div><button data-rs="${k}">🎲 Teste de ${n}</button>${ed?`<br><button data-ta="${k}" style="margin-top:4px"${(+c.att[k]||0)<tetoAt(c)&&(+c.xp||0)>=custoAt(c,k)?'':' disabled'}>Treinar +1 · ${custoAt(c,k)} XP</button>`:''}</div>`).join('')}</div><div class="row mu" style="margin-top:6px"><span class="sp">Treino: 2 ações por sessão de tempo livre (teto natural ${tetoAt(c)}). Ações usadas: <b>${+c.acoes||0}/2</b></span>${ed?'<button data-a="sessao">Nova sessão de tempo livre</button>':''}</div>
+ <div class="grid" style="margin-top:8px">${ATT.map(([k,n])=>`<div class="card" style="text-align:center"><b>${n}</b><div class="row"><label class="mu">Base ${num('att.'+k,(c.att[k]||0),'min="2" max="8"')}</label><label class="mu">Bônus ${num('bon.'+k,(c.bon[k]||0))}</label></div><div style="font-size:28px">${tot(c,k)}</div><button data-rs="${k}">🎲 Teste de ${n}</button>${ed?(()=>{const m=metaAt(c,k),pr=+c.pa[k]||0;return m?`<div class="mu" style="margin-top:4px">Progresso ${pr}/${m.p} · XP ${m.xp}</div><button data-ta="${k}">${pr>=m.p?'Fechar nível':'Treinar'}</button><button data-ti="${k}">Intenso</button>`:'<div class="mu">45: sem treino comum</div>'})():''}</div>`).join('')}</div><div class="row mu" style="margin-top:6px;flex-wrap:wrap"><span class="sp">Treino (patch V7): 2 ações por sessão, Intenso 1 por sessão (2 Progressos e 1 Desgaste). Ações usadas: <b>${+c.acoes||0}/2</b> · Desgaste: <b>${+c.desg||0}</b>${(+c.desg||0)>=3?' · Fadiga (−1 em todos)':''}${Object.keys(c.les).length?' · Lesão em '+Object.keys(c.les).join(', ')+' (−2)':''}</span>${ed?'<button data-a="descanso1">Ação de descanso (−2 Desgaste)</button><button data-a="descansoT">Sessão inteira de descanso</button><button data-a="sessao">Nova sessão de tempo livre</button>':''}</div>
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="pr" data-a="basico">Golpe básico (1d10 + Força)</button><button data-a="rodada">+5 Energia (rodada sem atacar)</button><button data-a="descanso">Descanso longo</button></div></div>
  <div class="card" style="margin-top:10px"><div class="row"><h3 class="sp">Clã: ${esc(c.cla||'Sem clã')}</h3>${ed?`<button class="pr" data-pick="cla">Escolher clã</button>${c.cla?'<button class="x" data-rm="cla:0">✕</button>':''}`:''}</div>${(()=>{const g=find(6,c.cla);return g?`<div class="mu" style="margin-top:6px">${esc(String(g.txt).replace(' ‖ Nv 3: ',' · ')).slice(0,700)}</div>`:''})()}</div>
  <div class="grid" style="margin-top:10px">${listBox(c,'talentos','Talentos (habilidades)',2,ed,1)}${listBox(c,'artes','Artes marciais',8,ed,1)}${listBox(c,'treinadores','Treinadores',7,ed,0)}${listBox(c,'desv','Desvantagens',5,ed,0)}</div>
@@ -111,11 +124,11 @@ function sheet(app){
   if(d.rm){const [k,i]=d.rm.split(':');if(k==='cla')c.cla='';else c[k].splice(+i,1);return done()}
   if(d.pick)return pick(c,d.pick,done);
   if(d.nvd){const [k,i,s]=d.nvd.split(':');const x=c[k][+i];x.nv=clamp((+x.nv||1)+(+s),1,4);return done()}
-  if(d.a==='sessao'){c.acoes=0;return done()}
-  if(d.ta||d.train){if((+c.acoes||0)>=2)return msg('Sem ações de treino nesta sessão (2 por sessão). Use "Nova sessão de tempo livre".');
-   if(d.ta){const k=d.ta,cu=custoAt(c,k);if((+c.xp||0)<cu)return msg('XP insuficiente.');c.att[k]=(+c.att[k]||0)+1;c.xp-=cu}
-   else{const [k,i]=d.train.split(':'),x=c[k][+i],cu=custoNv(c,k,x);if(cu==null||(+c.xp||0)<cu)return msg('XP insuficiente.');c.xp-=cu;x.nv=(+x.nv||1)+1}
-   c.acoes=(+c.acoes||0)+1;return done()}
+  if(d.a==='sessao'){c.acoes=0;c.intenso=0;return done()}
+  if(d.a==='descanso1'){if((+c.acoes||0)>=2)return msg('Sem ações de treino nesta sessão.');c.acoes++;c.desg=Math.max(0,(+c.desg||0)-2);if(c.desg<5)c.les={};return done()}
+  if(d.a==='descansoT'){c.desg=0;c.les={};c.acoes=2;return done()}
+  if(d.ta||d.ti)return treinar(c,'att',d.ta||d.ti,!!d.ti),done();
+  if(d.train)return treinar(c,'item',d.train,false),done();
   
   if(d.gp){const [i,j]=d.gp.split(':').map(Number),a=c.artes[i],custo=COST[j];if(c.energiaAtual<custo)return msg(`Energia insuficiente (${c.energiaAtual}/${custo}).`);c.energiaAtual-=custo;save(c);
    await post(c,`${a.n}: golpe ${j+1}`,{kind:'red',total:custo,res:'',cls:'',expr:`Gasta ${custo} de Energia`,note:j===3?'Golpe de Nv 4: só uma vez por combate.':''});return sheet(app)}}}
