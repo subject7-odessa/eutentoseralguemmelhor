@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O Farol de Santa Rosália</title>
+<style>
+:root{--bg:#07090b;--fg:#c9c4b8;--dim:#6d7470;--red:#8f1d1d;--btn:#12171a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:Georgia,"Times New Roman",serif}
+#v{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 calc(80px + var(--f,0)*60px) calc(20px + var(--f,0)*30px) #000;background:radial-gradient(ellipse at center,transparent 40%,rgba(80,0,0,calc(var(--f,0)*.12)) 100%);transition:.8s}
+#g{max-width:640px;margin:0 auto;padding:24px 20px 40px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+h1{font-weight:normal;letter-spacing:.25em;text-transform:uppercase;font-size:1.3rem;margin:0 0 6px;color:#e3ddcf}
+.sub{color:var(--dim);font-style:italic;margin-bottom:28px}
+#t{font-size:1.15rem;line-height:1.7;min-height:9em;white-space:pre-wrap}
+#c{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+button{font:inherit;background:var(--btn);color:var(--fg);border:1px solid #2a3238;padding:12px 16px;text-align:left;cursor:pointer;border-radius:2px;transition:.2s}
+button:hover,button:focus-visible{border-color:var(--red);color:#fff;outline:none}
+#hud{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:.85rem;margin-bottom:18px;min-height:26px}
+#bar{width:120px;height:4px;background:#1a1f22;display:inline-block;vertical-align:middle;margin-left:8px}
+#bar i{display:block;height:100%;width:0;background:var(--red);transition:.6s}
+#m{padding:4px 10px;font-size:.8rem}
+.end{color:var(--red);letter-spacing:.2em;text-transform:uppercase;margin-top:14px}
+.shake{animation:s .5s}
+@keyframes s{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,4px)}}
+.fl{animation:fl 1.2s}
+@keyframes fl{0%,40%,60%,100%{opacity:1}45%,55%{opacity:.15}50%{opacity:.7}}
+@media (prefers-reduced-motion:reduce){.shake,.fl{animation:none}}
+</style>
+</head>
+<body>
+<div id="v"></div>
+<div id="g">
+  <div id="hud"><span>Medo<span id="bar"><i></i></span></span><span id="np"></span><button id="w" style="display:none" title="Assustar os outros jogadores">👁 sussurrar</button><button id="m" title="Som">♪ som: ligado</button></div>
+  <div id="main"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const S={fear:0,caixa:false,chave:false,diario:false};
+const L=[["Entrar pela porta da frente","porta",0],["Dar a volta pelos fundos","fundos",0]];
+const C={
+start:{t:"Santa Rosália, litoral de Santa Catarina. Uma tempestade engole a estrada e o ônibus te deixa a dois quilômetros do farol.\n\nHá três noites seu avô, Aurélio, o último faroleiro, parou de atender o rádio. A polícia disse que ele “foi embora”. Ele nunca saiu de lá em quarenta anos.\n\nVocê, Helena, chega ao pé do farol. A lâmpada está apagada. Mas, lá no alto, algo parece cantarolar.",c:L,m:1},
+fundos:{t:"No galpão dos barcos você encontra a capa de chuva do vovô, pendurada, ainda pingando. No bolso, uma chave de ferro com a etiqueta: PORÃO.\n\nHá pegadas molhadas no chão. Elas vão do mar até a porta dos fundos. Nenhuma volta.",c:[["Pegar a chave e seguir as pegadas para dentro","porta",1,"chave"]],m:1,f:1},
+porta:{t:"Dentro, o ar cheira a sal e vela queimada. Sobre a mesa do hall há um diário aberto. Uma escada de ferro sobe em espiral. Embaixo, uma porta baixa está trancada com cadeado, e atrás dela alguém arrasta algo muito lento.\n\nO cantarolar vem de cima. É uma canção de ninar.",c:[["Ler o diário","diario",1],["Subir a escada","topo",1],["Ir até a porta do porão","porao",0]],m:2},
+diario:{t:"A letra do vovô treme:\n\n“Dia 41. Ela canta na lâmpada. Era a mulher do faroleiro de 1931, Rosália, que se afogou esperando o marido voltar. Agora ela quer quem esteja de guarda.”\n\n“Se ouvir minha voz lá em cima, NÃO responda. Não é a minha voz.”\n\n“A caixa de música dela está no porão. Foi a única coisa que ela deixou. Se tocar de novo, talvez ela descanse.”",c:[["Descer ao porão","porao",1,"diario"],["Subir a escada","topo",1,"diario"]],m:3,f:1,sting:1},
+porao:{t(){return S.chave?"A chave gira com um estalo úmido. O porão está cheio de redes podres e velas derretidas. No fundo, sobre um caixote, uma pequena caixa de música de madeira escura, entalhada com uma rosa.\n\nQuando você a toca, a melodia que vinha de cima para de repente.\n\nSilêncio. Então, devagar, os passos no andar de cima começam a descer.":"O cadeado não cede. Você puxa, bate, e o arrastar do outro lado para.\n\nUm sussurro pelo vão da porta: “Helena...”\n\nÉ a voz do vovô. Mas ele nunca te chamou assim.";},
+c(){return S.chave?[["Pegar a caixa e correr escada acima","topo",2,"caixa"]]:[["Responder “Vovô?”","respondeu",0],["Recuar e subir a escada","topo",1]];},m:4,f:1,sting:1},
+topo:{t(){return "No alto, a sala da lâmpada. A lente gigante está apagada, e nela você se vê refletida, mas o reflexo está um passo mais perto do que deveria.\n\nDe costas para você, parado junto à janela, está o vovô. Molhado. Imóvel. A canção vem da boca dele, sem que ele mova os lábios.\n\nO relógio do farol bate meia-noite."+(S.caixa?"\n\nNo seu bolso, a caixa de música começa a vibrar sozinha.":"");},
+c(){const a=[];if(S.caixa)a.push(["Abrir a caixa de música e deixá-la tocar","bom",0]);a.push(["Chamar: “Vovô?”","respondeu",0],["Acender a lâmpada","luz",0],["Fugir pela escada","fuga",1]);return a;},m:5,f:2,sting:1},
+respondeu:{end:1,t:"“Vovô?”\n\nEle vira a cabeça. Só a cabeça. Devagar, até o fim.\n\nNão há rosto. Há apenas água escura, e dentro dela, uma luz tremendo, como uma lâmpada vista do fundo do mar.\n\n“Obrigada por responder”, diz a voz de mulher, usando a boca dele. “Agora alguém vai ficar de guarda.”\n\nLá fora, no mar, o farol acende. Na janela, a sua silhueta olha para a estrada, esperando alguém chegar.",title:"FINAL: A NOVA FAROLEIRA",m:6,sting:2},
+luz:{end:1,t:"A lâmpada acende com um rugido. O feixe varre a tempestade e, por um instante, você vê tudo: centenas de vultos de pé na água, voltados para o farol. Rosália os chamava havia noventa anos, e agora você mostrou o caminho.\n\nO vovô sorri, e pela primeira vez a boca dele se mexe. “Eu avisei”, diz ele, já afundando.\n\nAs ondas sobem a escada.",title:"FINAL: A LUZ QUE CHAMA",m:6,sting:2},
+fuga:{end:1,t:"Você desce a escada de ferro correndo, atravessa o hall, abre a porta e a tempestade te devolve para fora.\n\nVocê corre até a estrada. Corre até o amanhecer. Vive.\n\nMas toda noite, em qualquer cidade, às 00h00, você ouve uma canção de ninar vindo de algum ralo, de alguma torneira, de algum copo d’água. E em cada uma delas, a voz do seu avô diz seu nome.",title:"FINAL: A CANÇÃO NO ESCURO",m:3,sting:1},
+bom:{end:1,good:1,t:"A tampa se abre. A melodia, quebradiça e doce, enche a sala. A canção da lâmpada para.\n\nO vulto do vovô se vira, e agora é o rosto dele, cansado, vivo, com os olhos de sempre. Atrás dele, uma mulher de vestido encharcado olha para a caixa e chora sem som.\n\n“Era só isso”, ela sussurra. “Alguém lembrar.”\n\nO vovô toca a sua mão uma última vez. Os dois vão se desfazendo como espuma, e o mar lá fora fica, enfim, calmo.\n\nO sol nasce sobre Santa Rosália. O farol está em silêncio. Pela primeira vez em noventa anos, ninguém precisa de guarda.",title:"FINAL: A NINAR DO MAR",m:0}
+};
+// ---------- ÁUDIO ----------
+let A,M,drone,eerie,on=true,hbT,crT,mbT;
+function start(){if(A)return;A=new (window.AudioContext||window.webkitAudioContext)();M=A.createGain();M.gain.value=.55;M.connect(A.destination);
+ const lp=A.createBiquadFilter();lp.type="lowpass";lp.frequency.value=180;
+ drone=A.createGain();drone.gain.value=.18;lp.connect(drone);drone.connect(M);
+ [55,55.8,82.6].forEach(f=>{const o=A.createOscillator();o.type="sawtooth";o.frequency.value=f;o.connect(lp);o.start()});
+ const lfo=A.createOscillator(),lg=A.createGain();lfo.frequency.value=.07;lg.gain.value=90;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();
+ const nb=A.createBuffer(1,A.sampleRate*2,A.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const ns=A.createBufferSource();ns.buffer=nb;ns.loop=true;const bp=A.createBiquadFilter();bp.type="bandpass";bp.frequency.value=500;bp.Q.value=.8;
+ const wg=A.createGain();wg.gain.value=.07;ns.connect(bp);bp.connect(wg);wg.connect(M);ns.start();
+ const l2=A.createOscillator(),l2g=A.createGain();l2.frequency.value=.12;l2g.gain.value=300;l2.connect(l2g);l2g.connect(bp.frequency);l2.start();
+ eerie=A.createGain();eerie.gain.value=0;eerie.connect(M);
+ const eo=A.createOscillator();eo.type="sine";eo.frequency.value=466;const vib=A.createOscillator(),vg=A.createGain();vib.frequency.value=5;vg.gain.value=6;vib.connect(vg);vg.connect(eo.frequency);vib.start();eo.connect(eerie);eo.start();
+ const eo2=A.createOscillator();eo2.type="sine";eo2.frequency.value=659;eo2.connect(eerie);eo2.start();
+ beat();creak();
+}
+const tg=()=>{if(!A)return;on=!on;M.gain.setTargetAtTime(on?.55:0,A.currentTime,.1);$("#m").textContent="♪ som: "+(on?"ligado":"mudo")};
+function beat(){if(!A)return;const t=A.currentTime;[0,.22].forEach((o,i)=>{const x=A.createOscillator(),g=A.createGain();x.frequency.setValueAtTime(70,t+o);x.frequency.exponentialRampToValueAtTime(35,t+o+.15);g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime((.25+S.fear*.06)*(i?.7:1),t+o+.02);g.gain.exponentialRampToValueAtTime(.001,t+o+.2);x.connect(g);g.connect(M);x.start(t+o);x.stop(t+o+.25)});
+ hbT=setTimeout(beat,Math.max(520,1700-S.fear*280));}
+function creak(){if(!A)return;const t=A.currentTime,x=A.createOscillator(),g=A.createGain(),f=A.createBiquadFilter();x.type="sawtooth";const b=90+Math.random()*80;x.frequency.setValueAtTime(b,t);x.frequency.linearRampToValueAtTime(b*(.6+Math.random()*.6),t+1.2);f.type="bandpass";f.frequency.value=300+Math.random()*400;f.Q.value=12;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.3);g.gain.linearRampToValueAtTime(0,t+1.2);x.connect(f);f.connect(g);g.connect(M);x.start(t);x.stop(t+1.3);
+ crT=setTimeout(creak,4000+Math.random()*9000);}
+function sting(n){if(!A)return;const t=A.currentTime;[220,233,330,349].forEach(f=>{const x=A.createOscillator(),g=A.createGain();x.type="sawtooth";x.frequency.value=f*(n>1?.5:1);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.12,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+2);x.connect(g);g.connect(M);x.start(t);x.stop(t+2.1)});}
+function mood(m){if(!A)return;eerie.gain.setTargetAtTime(m>=3?Math.min(.012*m,.05):0,A.currentTime,2);drone.gain.setTargetAtTime(.12+m*.03,A.currentTime,2);}
+function box(slow){if(!A)return;clearTimeout(mbT);const N=[392,466,587,523,466,392,349,392,466,392],t0=A.currentTime;N.forEach((f,i)=>{const t=t0+i*(slow?.6:.45),x=A.createOscillator(),g=A.createGain();x.type="triangle";x.frequency.value=f*2;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+1.4);x.connect(g);g.connect(M);x.start(t);x.stop(t+1.5)});}
+// ---------- JOGO ----------
+function render(id){const n=C[id],m=$("#main");cur=id;curN=null;const txt=typeof n.t==="function"?n.t():n.t;
+ mood(n.m||0);if(n.sting)sting(n.sting);if(id==="porao"&&S.chave||id==="bom")box(id==="bom");
+ document.body.classList.remove("shake","fl");void document.body.offsetWidth;if(n.sting){document.body.classList.add(n.sting>1?"shake":"fl")}
+ m.innerHTML='<div id="t"></div><div id="c"></div>';let i=0;const T=$("#t");
+ const go=()=>{T.textContent=txt.slice(0,++i);if(i<txt.length)setTimeout(go,id==="start"?24:16);else choices(n)};go();
+ T.onclick=()=>{i=txt.length;T.textContent=txt};}
+let cur,curN,vt={},allV={},MP,R,me,rd=-1,lastG,busy;
+const INIT={scene:"start",fear:0,caixa:false,chave:false,round:0};
+const lst=n=>typeof n.c==="function"?n.c():n.c;
+const np=()=>R?Math.max(1,R.peers().length):1;
+function sync(){vt={};for(const k in allV)if(allV[k].round===rd)vt[k]=allV[k]}
+function choices(n){curN=n;draw()}
+function draw(){const n=curN,c=$("#c");if(!n||!c)return;c.innerHTML="";
+ if(n.end){c.innerHTML='<div class="end">'+n.title+'</div>';c.append(btn("Jogar novamente",restart));return}
+ const cnt={};Object.values(vt).forEach(v=>cnt[v.i]=(cnt[v.i]||0)+1);
+ lst(n).forEach(([l],i)=>{const b=btn(l+(MP&&cnt[i]?"   "+"●".repeat(cnt[i]):""),()=>pick(i));if(vt[me]&&vt[me].i===i)b.style.borderColor="var(--red)";c.append(b)});
+ if(MP){const k=Object.keys(vt).length,s=document.createElement("div");s.className="sub";s.style.margin="6px 0 0";s.textContent="Votos: "+k+" de "+np()+" jogadores. Maioria decide; empate vai para a primeira opção.";c.append(s);if(k)c.append(btn("Decidir agora",()=>resolve(true)))}}
+function pick(i){start();if(!MP)step(i);else MP.v.doc(me).set({i,round:rd}).catch(()=>{})}
+function step(i){const[,nx,fe,fl]=lst(C[cur])[i];if(fl)S[fl]=true;S.fear=Math.min(6,S.fear+(fe||0));hud();render(S.fear>=6&&!C[nx].end?"respondeu":nx)}
+async function resolve(force){if(!MP||!lastG||busy||!curN||curN.end)return;const g=lastG,vs=Object.values(vt);if(!vs.length||(!force&&vs.length<np()))return;busy=1;
+ try{const cnt={};vs.forEach(v=>cnt[v.i]=(cnt[v.i]||0)+1);const b=Object.keys(cnt).map(Number).sort((x,y)=>cnt[y]-cnt[x]||x-y)[0];const o=lst(curN)[b];if(o){const[,nx,fe,fl]=o;const f=Math.min(6,g.fear+(fe||0));
+  const ng={scene:f>=6&&!C[nx].end?"respondeu":nx,fear:f,caixa:g.caixa||fl==="caixa",chave:g.chave||fl==="chave",round:g.round+1};
+  const d=(await MP.ref.get()).data();if(d&&d.round===g.round)await MP.ref.set(ng)}}catch(e){}busy=0}
+function restart(){if(MP){MP.ref.set({...INIT,round:(lastG?lastG.round:0)+1})}else{S.fear=0;S.caixa=S.chave=S.diario=false;hud();render("start")}}
+function whisper(){const e=$("#np");e.textContent="👁 alguém sussurrou…";setTimeout(()=>e.textContent="👥 "+np(),3000)}
+function btn(l,f){const b=document.createElement("button");b.textContent=l;b.onclick=f;return b}
+function hud(){$("#bar i").style.width=S.fear/6*100+"%";document.documentElement.style.setProperty("--f",S.fear/6)}
+$("#m").onclick=()=>{start();tg()};
+const clean=s=>s.toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,20)||"sala-"+Math.random().toString(36).slice(2,6);
+function lobby(msg){$("#main").innerHTML='<h1>O Farol de Santa Rosália</h1><div class="sub">'+(window.claude?'Terror cooperativo. Todos na mesma sala veem a mesma história e votam juntos em cada escolha. ':'Um conto de terror em primeira pessoa. ')+'Use fones de ouvido.</div>'+(msg?'<div class="end" style="margin:0 0 12px">'+msg+'</div>':'')+'<input id="cd" maxlength="20" placeholder="código da sala (ex: farol-01)" style="font:inherit;background:#12171a;color:inherit;border:1px solid #2a3238;padding:12px;width:100%;box-sizing:border-box;margin-bottom:10px"><div id="lb" style="display:flex;flex-direction:column;gap:10px"></div>';
+ if(window.claude)$("#cd").value=location.hash.slice(1);else $("#cd").style.display="none";
+ $("#lb").append(...(window.claude?[btn("Entrar ou criar sala",()=>join(clean($("#cd").value)))]:[]),btn("Jogar sozinho",()=>{start();render("start")}))}
+async function join(code){start();$("#main").innerHTML='<div class="sub">Conectando à sala…</div>';
+ try{const T=new Promise((_,r)=>setTimeout(r,10000));
+  const[db,us,rm]=await Promise.race([Promise.all([claude.use("db"),claude.use("user"),claude.use("room")]),T]);if(!db||!rm)throw 0;
+  me=(us&&await us.id())||"p"+Math.random().toString(36).slice(2,9);
+  R=rm.join?await rm.join(code):rm;const ref=db.doc("games/"+code);MP={ref,v:ref.collection("votes")};
+  R.presence({on:1});R.onPeers(()=>{$("#np").textContent="👥 "+np();draw();resolve(false)});
+  R.on("susto",m=>{if(m.isMe)return;sting(1);document.body.classList.remove("fl");void document.body.offsetWidth;document.body.classList.add("fl");whisper()});
+  MP.v.onSnapshot(q=>{allV={};q.docs.forEach(x=>allV[x.id]=x.data());sync();draw();resolve(false)});
+  ref.onSnapshot(s=>{if(!s.exists){ref.set(INIT);return}const d=s.data();lastG=d;S.fear=d.fear;S.caixa=d.caixa;S.chave=d.chave;hud();
+   if(d.round!==rd){rd=d.round;sync();render(d.scene)}});
+  $("#w").style.display="";$("#np").textContent="👥 "+np();location.hash=code;
+ }catch(e){MP=R=null;lobby("Não foi possível entrar na sala. Você pode jogar sozinho.")}}
+$("#w").onclick=()=>{if(R)R.emit("susto").catch(()=>{});$("#w").textContent="👁 enviado";setTimeout(()=>$("#w").textContent="👁 sussurrar",2000)};
+lobby();
+</script>
+</body>
+</html>

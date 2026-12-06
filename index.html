@@ -207,7 +207,7 @@ input[type=checkbox]:checked::after{content:'';position:absolute;left:4px;top:1p
  nav a{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 8px;font-size:10px;letter-spacing:.02em;border-bottom:0;border-top:2px solid transparent;margin-top:-2px}
  nav a::before{font-size:18px;line-height:1;filter:grayscale(.6)}
  nav a.on{border-top-color:var(--rd);background:linear-gradient(180deg,#b3261e22,transparent)}nav a.on::before{filter:none}
- nav a[data-v=agentes]::before{content:'🗂'}nav a[data-v=ameacas]::before{content:'☠'}nav a[data-v=biblioteca]::before{content:'📖'}nav a[data-v=mesa]::before{content:'🕯'}nav a[data-v=livro]::before{content:'📜'}nav a[data-v=tabuleiro]::before{content:'🗺'}
+ nav a[data-v=agentes]::before{content:'🗂'}nav a[data-v=ameacas]::before{content:'☠'}nav a[data-v=biblioteca]::before{content:'📖'}nav a[data-v=mesa]::before{content:'🕯'}nav a[data-v=livro]::before{content:'📜'}nav a[data-v=tabuleiro]::before{content:'🗺'}nav a[data-v=farol]::before{content:'🏚'}
  main{padding:12px 12px 24px}
  h2{font-size:19px}
  #logbtn{left:auto;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));min-height:40px;border-radius:20px;padding:0 14px;box-shadow:0 4px 16px #000a}
@@ -506,7 +506,7 @@ body.vtt-on #app{display:none}
 <div class="fog"></div><canvas id="embers"></canvas><div id="fx"></div>
 <header>
  <div class="logo">ARQUIVO SOMBRIO<small>SISTEMA DE INVESTIGAÇÃO</small></div>
- <nav id="nav"></nav><button id="th" class="th-btn" title="Trocar tema">🎨</button><button id="sk" title="Busca rápida (Ctrl+K)">🔍 <kbd>Ctrl K</kbd></button><span class="stamp">CONFIDENCIAL</span><button id="out" style="display:none">Sair</button>
+ <nav id="nav"></nav><button id="fb" class="th-btn" title="Jogo de terror">👻 Farol</button><button id="th" class="th-btn" title="Trocar tema">🎨</button><button id="sk" title="Busca rápida (Ctrl+K)">🔍 <kbd>Ctrl K</kbd></button><span class="stamp">CONFIDENCIAL</span><button id="out" style="display:none">Sair</button>
 </header>
 <main id="app"></main>
 <button id="logbtn" class="pr" style="display:none" aria-label="Log de dados"><span class="lg-i">🎲</span><span class="lg-t">Log de dados</span></button>
@@ -815,15 +815,19 @@ try{document.documentElement.dataset.theme=localStorage.getItem('as-theme')||''}
 $('#th').onclick=()=>{const i=(THEMES.findIndex(t=>t[0]===(document.documentElement.dataset.theme||''))+1)%THEMES.length;document.documentElement.dataset.theme=THEMES[i][0];try{localStorage.setItem('as-theme',THEMES[i][0])}catch(e){}note('Tema: '+THEMES[i][1])};
 new MutationObserver(()=>{document.querySelectorAll('.box').forEach(b=>{const h=b.querySelector('h3');if(h&&h.textContent.trim()==='Vida'){const i=b.querySelector('.bar i');if(i){const w=parseFloat(i.style.width)||0;i.style.background=w>60?'var(--ok)':w>30?'var(--ye)':'var(--rd)'}}})}).observe($('#app'),{childList:true,subtree:true});
 function go(v,id){view=v;open=id||null;render()}
+function farolView(app){app.innerHTML='<div class="row"><h2 class="sp">O Farol de Santa Rosália</h2><button id="fv">← Voltar</button></div><iframe src="farol.html" title="O Farol de Santa Rosália" allow="autoplay" style="width:100%;height:76vh;border:1px solid var(--ln);background:#07090b;margin-top:12px"></iframe>';$('#fv').onclick=()=>go('agentes')}
+$('#fb').onclick=()=>go('farol');
 function render(){
  const app=$('#app'),nav=$('#nav');app.onclick=app.onchange=app.oninput=null;
  if(!(user&&camp&&view==='tabuleiro'))VTT.leave();
  $('#out').style.display=user?'':'none';$('#logbtn').style.display=camp&&view!=='novo'?'':'none';
+ if(view==='farol'&&!(user&&camp)){nav.innerHTML='';return farolView(app)}
  if(!user)return authView(app,nav);
  if(!camp)return campsView(app,nav);
  const isRed=camp.system==='red',isLook=camp.system==='lookism';
  nav.innerHTML=(isRed?RED.nav:isLook?LOOK.nav:[['agentes','Agentes'],['ameacas','Ameaças',1],['biblioteca','Biblioteca'],['livro','Livro'],['mesa','Mesa'],['tabuleiro','Tabuleiro']]).filter(x=>!x[2]||isMaster()).map(([v,t])=>`<a data-v="${v}" class="${view===v||(v==='agentes'&&view==='novo')?'on':''}">${t}</a>`).join('');
- nav.onclick=e=>{if(e.target.dataset.v)go(e.target.dataset.v)};
+ nav.innerHTML+='<a data-v="farol" class="'+(view==='farol'?'on':'')+'">Farol</a>';nav.onclick=e=>{if(e.target.dataset.v)go(e.target.dataset.v)};
+ if(view==='farol')return farolView(app);
  if(isLook&&['agentes','novo','biblioteca','combate','cartas'].includes(view)){if(view==='cartas')return LOOKX.render(app);if(view==='combate')return LOOKC.render(app);if(view==='biblioteca')return LOOK.lib(app);return LOOK.agentes(app)}
  if(isRed&&['agentes','novo','biblioteca','ameacas'].includes(view)){if(view==='novo')return RED.wizard(app);if(view==='biblioteca')return RED.lib(app);if(view==='ameacas')return RED.ameacas(app);return RED.agentes(app)}
  if(view==='novo')return wizard(app);
