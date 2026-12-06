@@ -82,6 +82,7 @@ function render(id){const n=C[id],m=$("#main");cur=id;curN=null;const txt=typeof
  m.innerHTML='<div id="t"></div><div id="c"></div>';let i=0;const T=$("#t");
  const go=()=>{T.textContent=txt.slice(0,++i);if(i<txt.length)setTimeout(go,id==="start"?24:16);else choices(n)};go();
  T.onclick=()=>{i=txt.length;T.textContent=txt};}
+let SB=null;try{if(parent!==window)SB=parent.eval("sb")}catch(e){}
 let cur,curN,vt={},allV={},MP,R,me,rd=-1,lastG,busy;
 const INIT={scene:"start",fear:0,caixa:false,chave:false,round:0};
 const lst=n=>typeof n.c==="function"?n.c():n.c;
@@ -105,21 +106,30 @@ function btn(l,f){const b=document.createElement("button");b.textContent=l;b.onc
 function hud(){$("#bar i").style.width=S.fear/6*100+"%";document.documentElement.style.setProperty("--f",S.fear/6)}
 $("#m").onclick=()=>{start();tg()};
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,20)||"sala-"+Math.random().toString(36).slice(2,6);
-function lobby(msg){$("#main").innerHTML='<h1>O Farol de Santa Rosália</h1><div class="sub">'+(window.claude?'Terror cooperativo. Todos na mesma sala veem a mesma história e votam juntos em cada escolha. ':'Um conto de terror em primeira pessoa. ')+'Use fones de ouvido.</div>'+(msg?'<div class="end" style="margin:0 0 12px">'+msg+'</div>':'')+'<input id="cd" maxlength="20" placeholder="código da sala (ex: farol-01)" style="font:inherit;background:#12171a;color:inherit;border:1px solid #2a3238;padding:12px;width:100%;box-sizing:border-box;margin-bottom:10px"><div id="lb" style="display:flex;flex-direction:column;gap:10px"></div>';
- if(window.claude)$("#cd").value=location.hash.slice(1);else $("#cd").style.display="none";
- $("#lb").append(...(window.claude?[btn("Entrar ou criar sala",()=>join(clean($("#cd").value)))]:[]),btn("Jogar sozinho",()=>{start();render("start")}))}
+function lobby(msg){$("#main").innerHTML='<h1>O Farol de Santa Rosália</h1><div class="sub">'+(SB?'Terror cooperativo. Todos na mesma sala veem a mesma história e votam juntos em cada escolha. ':'Um conto de terror em primeira pessoa. ')+'Use fones de ouvido.</div>'+(msg?'<div class="end" style="margin:0 0 12px">'+msg+'</div>':'')+'<input id="cd" maxlength="20" placeholder="código da sala (ex: farol-01)" style="font:inherit;background:#12171a;color:inherit;border:1px solid #2a3238;padding:12px;width:100%;box-sizing:border-box;margin-bottom:10px"><div id="lb" style="display:flex;flex-direction:column;gap:10px"></div>';
+ if(SB)$("#cd").value=location.hash.slice(1);else $("#cd").style.display="none";
+ $("#lb").append(...(SB?[btn("Entrar ou criar sala",()=>join(clean($("#cd").value)))]:[]),btn("Jogar sozinho",()=>{start();render("start")}))}
 async function join(code){start();$("#main").innerHTML='<div class="sub">Conectando à sala…</div>';
- try{const T=new Promise((_,r)=>setTimeout(r,10000));
-  const[db,us,rm]=await Promise.race([Promise.all([claude.use("db"),claude.use("user"),claude.use("room")]),T]);if(!db||!rm)throw 0;
-  me=(us&&await us.id())||"p"+Math.random().toString(36).slice(2,9);
-  R=rm.join?await rm.join(code):rm;const ref=db.doc("games/"+code);MP={ref,v:ref.collection("votes")};
-  R.presence({on:1});R.onPeers(()=>{$("#np").textContent="👥 "+np();draw();resolve(false)});
-  R.on("susto",m=>{if(m.isMe)return;sting(1);document.body.classList.remove("fl");void document.body.offsetWidth;document.body.classList.add("fl");whisper()});
-  MP.v.onSnapshot(q=>{allV={};q.docs.forEach(x=>allV[x.id]=x.data());sync();draw();resolve(false)});
-  ref.onSnapshot(s=>{if(!s.exists){ref.set(INIT);return}const d=s.data();lastG=d;S.fear=d.fear;S.caixa=d.caixa;S.chave=d.chave;hud();
-   if(d.round!==rd){rd=d.round;sync();render(d.scene)}});
-  $("#w").style.display="";$("#np").textContent="👥 "+np();location.hash=code;
- }catch(e){MP=R=null;lobby("Não foi possível entrar na sala. Você pode jogar sozinho.")}}
+ try{const u=(await SB.auth.getUser()).data.user;me=u?u.id:"p"+Math.random().toString(36).slice(2,10);
+  const q=await SB.from("games").select("*").eq("code",code).maybeSingle();if(q.error)throw q.error;
+  if(!q.data){const r=await SB.from("games").insert({code});if(r.error&&r.error.code!=="23505")throw r.error}
+  const ch=SB.channel("farol-"+code,{config:{presence:{key:me}}});let peers=[];
+  R={peers:()=>peers,emit:t=>ch.send({type:"broadcast",event:t,payload:{from:me}})};
+  const upd=()=>{$("#np").textContent="👥 "+np();draw();resolve(false)};
+  const onGame=d=>{if(!d)return;lastG=d;S.fear=d.fear;S.caixa=d.caixa;S.chave=d.chave;hud();if(d.round!==rd){rd=d.round;sync();render(d.scene)}};
+  const loadVotes=async()=>{const r=await SB.from("votes").select("*").eq("game_code",code);if(r.error)return;allV={};r.data.forEach(x=>allV[x.player_id]={i:x.choice_index,round:x.round});sync();draw();resolve(false)};
+  MP={ref:{
+    get:async()=>{const r=await SB.from("games").select("*").eq("code",code).single();return{data:()=>r.data}},
+    set:async o=>{await SB.from("games").update({scene:o.scene,fear:o.fear,caixa:o.caixa,chave:o.chave,round:o.round,updated_at:new Date().toISOString()}).eq("code",code).eq("round",o.round-1)}},
+   v:{doc:()=>({set:async x=>{await SB.from("votes").upsert({game_code:code,player_id:me,round:x.round,choice_index:x.i})}})}};
+  ch.on("postgres_changes",{event:"*",schema:"public",table:"games",filter:"code=eq."+code},p=>onGame(p.new));
+  ch.on("postgres_changes",{event:"*",schema:"public",table:"votes",filter:"game_code=eq."+code},loadVotes);
+  ch.on("presence",{event:"sync"},()=>{peers=Object.keys(ch.presenceState());upd()});
+  ch.on("broadcast",{event:"susto"},({payload})=>{if(payload&&payload.from===me)return;sting(1);document.body.classList.remove("fl");void document.body.offsetWidth;document.body.classList.add("fl");whisper()});
+  await new Promise((ok,no)=>{const t=setTimeout(no,10000);ch.subscribe(st=>{if(st==="SUBSCRIBED"){clearTimeout(t);ch.track({on:1});ok()}else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT")no()})});
+  onGame((await MP.ref.get()).data());await loadVotes();
+  $("#w").style.display="";$("#np").textContent="👥 "+np();
+ }catch(e){MP=R=null;lobby("Não foi possível entrar na sala. Confira se o SQL do farol foi rodado no Supabase. Você pode jogar sozinho.")}}
 $("#w").onclick=()=>{if(R)R.emit("susto").catch(()=>{});$("#w").textContent="👁 enviado";setTimeout(()=>$("#w").textContent="👁 sussurrar",2000)};
 lobby();
 </script>
