@@ -97,7 +97,7 @@ function sheet(app){
  if(!window.LOOK_DADOS){app.innerHTML='<p class="mu">Carregando…</p>';return dados().then(()=>{if(open===c.id&&view==='agentes')sheet(app)}).catch(e=>{app.innerHTML=`<p>${esc(e.message)}</p>`})}
  fix(c);const ed=canEdit(c),dis=ed?'':' disabled',hp=hpMax(c),en=enMax(c),p=pts(c);
  const num=(f,v,x)=>`<input type="number" data-f="${f}" value="${esc(v)}"${dis} ${x||''}>`,txt=(f,v,ph)=>`<input data-f="${f}" value="${esc(v||'')}" placeholder="${ph||''}"${dis}>`;
- app.innerHTML=`<div class="row"><button data-a="voltar">← Personagens</button><span class="sp"></span><button data-a="print">PDF da ficha</button></div><br>
+ app.innerHTML=`<div class="row"><button data-a="voltar">← Personagens</button><span class="sp"></span><button data-a="cartas">Ver cartas</button><button data-a="print">PDF da ficha</button></div><br>
  <div class="card"><div class="row"><div class="av">${avIn(c)}</div><div class="sp"><input data-f="name" value="${esc(c.name)}"${dis} style="font-size:20px;width:100%"><div class="row" style="margin-top:6px">${txt('player',c.player,'Jogador')}${txt('idade',c.idade,'Idade')}${txt('peso',c.peso,'Peso')}${txt('altura',c.altura,'Altura')}</div></div></div>${ed?'<div style="margin-top:6px"><label class="pr" style="display:inline-block;padding:6px 12px;cursor:pointer">Trocar foto<input type="file" id="lkfoto" accept="image/*" hidden></label></div>':''}</div>
  <div class="grid" style="margin-top:10px"><div class="card"><h3>HP</h3><div class="bar"><i style="width:${clamp(100*c.vidaAtual/hp,0,100)}%"></i></div><div class="row">${num('vidaAtual',c.vidaAtual,'min="0" max="'+hp+'"')}<span class="mu">/ ${hp} (50 + Resistência × 5)</span></div></div>
  <div class="card"><h3>Energia</h3><div class="bar"><i style="width:${clamp(100*c.energiaAtual/en,0,100)}%;background-color:#3b7dd8"></i></div><div class="row">${num('energiaAtual',c.energiaAtual,'min="0" max="'+en+'"')}<span class="mu">/ ${en} (20 + RES × 2 + INT × 2)</span></div></div>
@@ -116,6 +116,7 @@ function sheet(app){
   };
  app.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.a==='voltar')return go('agentes');
+  if(d.a==='cartas')return LOOKX.colecao(c);
   if(d.a==='print')return printFichas([c]);
   if(d.rs){const k=d.rs,r=d10(),t=tot(c,k);return post(c,'Teste de '+ATT.find(a=>a[0]===k)[1],{kind:'red',total:r+t,res:'',cls:'',expr:`1d10 [${r}] + ${k} ${t}`,note:''})}
   if(d.a==='basico'){const r=d10(),f=tot(c,'FOR');return post(c,'Golpe básico (dano)',{kind:'red',total:r+f,res:'',cls:'',expr:`1d10 [${r}] + FOR ${f}`,note:'Multiplicadores valem sobre o dano base do golpe.'})}
@@ -158,6 +159,6 @@ function printHTML(c){fix(c);const e=esc,L=a=>a.map(x=>e(x.n)+(x.nv?' (Nv '+x.nv
  <h3>Anotações</h3><p class="pf-it" style="white-space:pre-wrap">${e(c.notes||'')}</p></div></section>`}
 
 const agentes=app=>open?sheet(app):cardList(app);
-return {is:()=>!!camp&&camp.system==='lookism',agentes,lib,calc,printHTML,tot,find,sec,msg,norm,fix,
- nav:[['agentes','Personagens'],['combate','Combate'],['biblioteca','Guia'],['mesa','Mesa'],['tabuleiro','Tabuleiro']]}
+return {is:()=>!!camp&&camp.system==='lookism',agentes,lib,calc,printHTML,tot,find,sec,msg,norm,fix,dados,
+ nav:[['agentes','Personagens'],['cartas','Cartas'],['biblioteca','Guia'],['mesa','Mesa'],['tabuleiro','Tabuleiro']]}
 })();
