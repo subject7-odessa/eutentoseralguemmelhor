@@ -3,7 +3,7 @@
    Sincronização: tabela look_cartas (13_lookism_cartas.sql). O mestre é quem resolve as jogadas (uma só escrita no "estado");
    jogadores mandam a intenção (carta e alvo) e respondem ao pedido de reação do próprio personagem. */
 const LOOKX=(()=>{
-const R=window.Rules,C=window.Cards,A=window.LOOK;
+const R=Rules,C=Cards,A=LOOK; // const global não vira window.X, então lê direto
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let rows={},B=null,root=null,subbed=null,busy=false,alvoSel=null,meSel=null,tab='todas',erro='',lastLog=0,ult=0,timer=null,lastPed=0,iaPend=false;
 /* ---------- estilo ---------- */
@@ -26,8 +26,8 @@ if(!document.getElementById('lkx-css')){const s=document.createElement('style');
 const dadosOk=()=>A.dados();
 const charDe=id=>chars.find(c=>c.id===id);
 const cartasDe=f=>f.ref&&charDe(f.ref)?C.baralho(charDe(f.ref)):(f.npc==='capanga'?R.capanga('B').cartas:[]);
-function lutador(c,lado,ia){A.fix(c);const T=k=>A.tot(c,k),hp=50+T('RES')*5,en=20+T('RES')*2+T('INT')*2;
- const f=R.nova({n:c.name,lado,ia,ref:c.id,img:c.foto||'',att:{FOR:T('FOR'),VEL:T('VEL'),INT:T('INT'),RES:T('RES')},hpMax:hp,enMax:en,hp:clamp(+c.vidaAtual||hp,1,hp),en:clamp(+c.energiaAtual||0,0,en),cartas:C.baralho(c)});f.own=c.owner;return f}
+function lutador(c,lado,ia,cheio){A.fix(c);const T=k=>A.tot(c,k),hp=50+T('RES')*5,en=20+T('RES')*2+T('INT')*2;
+ const f=R.nova({n:c.name,lado,ia,ref:c.id,img:c.foto||'',att:{FOR:T('FOR'),VEL:T('VEL'),INT:T('INT'),RES:T('RES')},hpMax:hp,enMax:en,hp:cheio?hp:clamp(+c.vidaAtual||hp,1,hp),en:cheio?en:clamp(+c.energiaAtual||0,0,en),cartas:C.baralho(c)});f.own=c.owner;return f}
 const serializa=b=>({f:b.f.map(f=>{const o={...f};delete o.cartas;delete o.hab;return o}),ordem:b.ordem.map(f=>f.id),i:b.i,round:b.round,log:b.log.slice(-60),fim:b.fim,cfg:b.cfg,salvo:!!b.salvo,nlog:b.nlog||0});
 function revive(s){const b=Object.create(R.Battle.prototype);Object.assign(b,{f:s.f,cfg:{...R.CONFIG,...(s.cfg||{})},round:s.round,log:s.log||[],ev:[],fim:s.fim,i:s.i,salvo:s.salvo,nlog:s.nlog||0});
  b.f.forEach(f=>{f.cartas=cartasDe(f)});b.ordem=s.ordem.map(id=>b.f.find(x=>x.id===id));return b}
@@ -96,11 +96,11 @@ function lobby(app){
  const L=chars.filter(vis);
  app.innerHTML=`<h2>Cartas</h2><p class="mu">O mestre monta a luta. Cada personagem entra com as cartas da própria ficha (artes marciais e níveis). Ao fim, HP e Energia voltam para a ficha.</p>
  <div class="grid">${L.map(c=>`<div class="card"><b>${esc(c.name)}</b><div class="row" style="gap:6px;margin-top:6px"><select data-lado="${c.id}"><option value="">Fora</option><option value="A">Mesa</option><option value="B">Inimigo</option></select><label class="mu"><input type="checkbox" data-ia="${c.id}"> IA</label></div></div>`).join('')}</div>
- <div class="row" style="margin:10px 0"><button data-npc>+ Capanga (inimigo)</button><span class="sp"></span><button class="pr" data-ini>Iniciar luta</button></div><div id="lxn" class="mu"></div>`;
+ <div class="row" style="margin:10px 0"><label class=\"mu\"><input type=\"checkbox\" id=\"lxfull\" checked> Começar com HP e Energia cheios</label><button data-npc>+ Capanga (inimigo)</button><span class="sp"></span><button class="pr" data-ini>Iniciar luta</button></div><div id="lxn" class="mu"></div>`;
  let capangas=0;
  app.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.npc!=null){capangas++;$('#lxn').textContent='Capangas: '+capangas;return}
-  if(b.dataset.ini!=null){const fs=[];L.forEach(c=>{const l=app.querySelector(`[data-lado="${c.id}"]`).value;if(l)fs.push(lutador(c,l,app.querySelector(`[data-ia="${c.id}"]`).checked))});
+  if(b.dataset.ini!=null){const fs=[],cheio=app.querySelector('#lxfull').checked;L.forEach(c=>{const l=app.querySelector(`[data-lado="${c.id}"]`).value;if(l)fs.push(lutador(c,l,app.querySelector(`[data-ia="${c.id}"]`).checked,cheio))});
    for(let i=0;i<capangas;i++){const k=R.capanga('B');k.npc='capanga';k.n='Capanga'+(capangas>1?' '+(i+1):'');fs.push(k)}
    if(!fs.some(f=>f.lado==='A')||!fs.some(f=>f.lado==='B'))return A.msg('Coloque ao menos um personagem de cada lado.');
    B=new R.Battle(fs);lastLog=B.nlog||0;await grava();draw();ciclo()}}}
