@@ -4,18 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>O Farol de Santa Rosália</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
 :root{--bg:#07090b;--fg:#c9c4b8;--dim:#6d7470;--red:#8f1d1d;--btn:#12171a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:Georgia,"Times New Roman",serif}
 #v{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 calc(80px + var(--f,0)*60px) calc(20px + var(--f,0)*30px) #000;background:radial-gradient(ellipse at center,transparent 40%,rgba(80,0,0,calc(var(--f,0)*.12)) 100%);transition:.8s}
-#g{max-width:640px;margin:0 auto;padding:24px 20px 40px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+#g{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:24px 20px 28px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end}#gl{position:fixed;inset:0;width:100%;height:100%;z-index:0}#main{padding:90px 0 4px;background:linear-gradient(transparent,rgba(4,6,8,.8) 40%)}
 h1{font-weight:normal;letter-spacing:.25em;text-transform:uppercase;font-size:1.3rem;margin:0 0 6px;color:#e3ddcf}
 .sub{color:var(--dim);font-style:italic;margin-bottom:28px}
 #t{font-size:1.15rem;line-height:1.7;min-height:9em;white-space:pre-wrap}
 #c{display:flex;flex-direction:column;gap:10px;margin-top:24px}
 button{font:inherit;background:var(--btn);color:var(--fg);border:1px solid #2a3238;padding:12px 16px;text-align:left;cursor:pointer;border-radius:2px;transition:.2s}
 button:hover,button:focus-visible{border-color:var(--red);color:#fff;outline:none}
-#hud{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:.85rem;margin-bottom:18px;min-height:26px}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#9aa39f;font-size:.85rem;padding:10px 16px;min-height:26px;background:linear-gradient(rgba(0,0,0,.65),transparent)}
 #bar{width:120px;height:4px;background:#1a1f22;display:inline-block;vertical-align:middle;margin-left:8px}
 #bar i{display:block;height:100%;width:0;background:var(--red);transition:.6s}
 #m{padding:4px 10px;font-size:.8rem}
@@ -28,11 +29,93 @@ button:hover,button:focus-visible{border-color:var(--red);color:#fff;outline:non
 </style>
 </head>
 <body>
+<canvas id="gl"></canvas>
 <div id="v"></div>
 <div id="g">
   <div id="hud"><span>Medo<span id="bar"><i></i></span></span><span id="np"></span><button id="w" style="display:none" title="Assustar os outros jogadores">👁 sussurrar</button><button id="m" title="Som">♪ som: ligado</button></div>
   <div id="main"></div>
 </div>
+<script>
+(function(){
+if(!window.THREE)return;
+const cv=document.getElementById("gl");let R3;
+try{R3=new THREE.WebGLRenderer({canvas:cv,antialias:true})}catch(e){cv.style.display="none";return}
+R3.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const PI=Math.PI,X=200,sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(65,1,.1,400);
+sc.fog=new THREE.FogExp2(0x06090c,.02);sc.background=new THREE.Color(0x06090c);
+const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:1,flatShading:true},o||{}));
+const add=(g,m,x,y,z,p)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);(p||sc).add(o);return o};
+const amb=new THREE.AmbientLight(0x334455,.5),moon=new THREE.DirectionalLight(0x7799bb,.6);moon.position.set(-30,50,-40);sc.add(amb,moon);
+const lamp=new THREE.PointLight(0xffe2a0,0,80);lamp.position.set(0,20,0);sc.add(lamp);
+const eye=new THREE.PointLight(0xffaa55,0,24);sc.add(eye);
+// mar
+const og=new THREE.PlaneGeometry(260,260,52,52);og.rotateX(-PI/2);const op=og.attributes.position,ox0=[],oz0=[];
+for(let i=0;i<op.count;i++){ox0.push(op.getX(i));oz0.push(op.getZ(i))}
+const oc=add(og,M(0x0e1c28,{roughness:.4,metalness:.3}),0,-2,0);
+// rocha e farol
+add(new THREE.DodecahedronGeometry(9,0),M(0x1b1f22),0,-3,0).scale.y=.6;
+const LH=new THREE.Group();sc.add(LH);
+for(let i=0;i<4;i++)add(new THREE.CylinderGeometry(3-(i+1)*.3,3-i*.3,4.5,18),M(i%2?0xa8281f:0xd6d1c3),0,2.25+i*4.5,0,LH);
+add(new THREE.CylinderGeometry(3,3,.4,18),M(0x15181a),0,18.2,0,LH);
+const lensMat=new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffd070,emissiveIntensity:.05,transparent:true,opacity:.65});
+add(new THREE.CylinderGeometry(1.5,1.5,3,20),lensMat,0,19.9,0,LH);
+add(new THREE.ConeGeometry(2.2,2.6,16),M(0x7a1812),0,22.7,0,LH);
+add(new THREE.BoxGeometry(1.4,2.4,.3),M(0x1d130c),0,1.2,2.75,LH);
+const bm=new THREE.Group();bm.position.set(0,19.9,0);sc.add(bm);
+const beamMat=new THREE.MeshBasicMaterial({color:0xfff0b0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const bc=add(new THREE.CylinderGeometry(7,.2,70,20,1,true),beamMat,35,0,0,bm);bc.rotation.z=-PI/2;
+add(new THREE.SphereGeometry(3,16,12),new THREE.MeshBasicMaterial({color:0xdfe6ee,fog:false}),-60,60,-150);
+// interior
+const I=new THREE.Group();sc.add(I);
+add(new THREE.CylinderGeometry(6,6,28,28,1,true),M(0x2b3034,{side:THREE.BackSide}),X,6,0);
+[0,-6,14,19].forEach(y=>{const g=new THREE.CircleGeometry(6,28);g.rotateX(-PI/2);add(g,M(0x1d1a17,{side:THREE.DoubleSide}),X,y,0)});
+add(new THREE.CylinderGeometry(.5,.5,26,10),M(0x3a3f43),X,6,0);
+for(let i=0;i<40;i++){const a=i*.35,s=add(new THREE.BoxGeometry(2.4,.25,.9),M(0x3b3128),X+Math.cos(a)*3.6,i*.35-.1,Math.sin(a)*3.6);s.rotation.y=-a}
+add(new THREE.BoxGeometry(2.2,.8,1.4),M(0x4a3422),X+3.5,.4,0);
+add(new THREE.BoxGeometry(.6,.1,.45),M(0xcfc6a8),X+3.5,.85,0);
+add(new THREE.BoxGeometry(1.4,1,1.4),M(0x3a2a1c),X+2,-5.5,-3);
+add(new THREE.BoxGeometry(.5,.3,.4),M(0x5a321d),X+2,-4.85,-3);
+add(new THREE.CylinderGeometry(1.1,1.1,2.4,20),lensMat,X-3,15.4,0);
+const figMat=M(0x0b0f12,{transparent:true,emissive:0x33ccc4,emissiveIntensity:0}),F=new THREE.Group();F.position.set(X+.3,14,-3.5);sc.add(F);
+add(new THREE.CylinderGeometry(.45,.55,1.7,12),figMat,0,.85,0,F);add(new THREE.SphereGeometry(.34,12,10),figMat,0,2,0,F);
+// poses
+const SS=()=>{try{return S}catch(e){return{chave:0,fear:0}}};
+const pose=id=>{const c=SS().chave,P={
+ start:{p:[0,6,46],l:[0,13,0],fog:.022},
+ fundos:{p:[17,2.5,13],l:[0,7,0],fog:.03},
+ porta:{p:[X,1.7,4.8],l:[X,6,-1],fog:.05,ec:0xffaa55,ei:.9},
+ diario:{p:[X+2.2,2.1,2.4],l:[X+3.5,.9,0],fog:.07,ec:0xffaa44,ei:1.3},
+ porao:{p:[X,-4.3,4.8],l:[X+1.5,-4.6,-3],fog:.08,ec:c?0xffd27a:0x884444,ei:c?1.6:.7},
+ topo:{p:[X,15.7,5],l:[X+.3,15.3,-3],fog:.06,ec:0x88aacc,ei:.7},
+ respondeu:{p:[X+.3,15.5,-.2],l:[X+.3,15.3,-3.5],fog:.08,ec:0x55c9c0,ei:1.6,face:1},
+ luz:{p:[-8,17,34],l:[0,19,0],fog:.02,lamp:1,wave:1},
+ fuga:{p:[26,3,62],l:[0,8,0],fog:.03},
+ bom:{p:[X,15.7,5],l:[X+.3,15.3,-3],fog:.045,ec:0xffcc77,ei:2,fade:1,lens:1}};
+ return Object.assign({ec:0,ei:0,lamp:0,wave:0,fade:0,face:0,lens:0},P[id]||P.start)};
+let T=pose("start");
+const cp=new THREE.Vector3(0,6,46),cl=new THREE.Vector3(0,13,0),tv=new THREE.Vector3();
+window.set3d=id=>{T=pose(id)};
+function rs(){R3.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener("resize",rs);rs();
+let nextL=5,fl=0;
+function frame(t){requestAnimationFrame(frame);t*=.001;
+ const ext=T.p[0]<100,f=SS().fear||0;
+ tv.set(T.p[0]+(ext?Math.sin(t*.1)*3:0),T.p[1],T.p[2]);cp.lerp(tv,.025);tv.set(T.l[0],T.l[1],T.l[2]);cl.lerp(tv,.04);
+ const sh=f*.012;cam.position.set(cp.x+(Math.random()-.5)*sh,cp.y+Math.sin(t*1.3)*.04+(Math.random()-.5)*sh,cp.z);cam.lookAt(cl);
+ sc.fog.density+=(T.fog-sc.fog.density)*.03;sc.fog.color.setRGB(.024+f*.02,.035,.047);sc.background.copy(sc.fog.color);
+ eye.position.copy(cam.position);eye.color.setHex(T.ec||0xffaa55);eye.intensity+=(T.ei*(1+Math.sin(t*9)*.05)-eye.intensity)*.04;
+ if(t>nextL){fl=1;nextL=t+6+Math.random()*10}fl*=.9;
+ amb.intensity=(ext?.5:.15)+fl*(ext?2.5:.6);moon.intensity+=((ext?.6:.03)-moon.intensity)*.05;
+ lamp.intensity+=((T.lamp?2.4:0)-lamp.intensity)*.03;
+ lensMat.emissiveIntensity+=(((T.lamp||T.lens)?1.6:.05)-lensMat.emissiveIntensity)*.03;
+ beamMat.opacity+=((T.lamp?.2:0)-beamMat.opacity)*.03;bm.rotation.y=t*.8;
+ figMat.opacity+=((T.fade?0:1)-figMat.opacity)*.01;figMat.emissiveIntensity+=((T.face?.9:0)-figMat.emissiveIntensity)*.03;
+ const amp=T.wave?1.9:.6;oc.position.y+=((T.wave?7:-2)-oc.position.y)*.005;
+ for(let i=0;i<op.count;i++)op.setY(i,Math.sin(ox0[i]*.15+t)*amp+Math.sin(oz0[i]*.2+t*1.3)*amp*.8);
+ op.needsUpdate=true;R3.render(sc,cam)}
+requestAnimationFrame(frame);
+})();
+</script>
 <script>
 const $=s=>document.querySelector(s);
 const S={fear:0,caixa:false,chave:false,diario:false};
@@ -76,7 +159,7 @@ function sting(n){if(!A)return;const t=A.currentTime;[220,233,330,349].forEach(f
 function mood(m){if(!A)return;eerie.gain.setTargetAtTime(m>=3?Math.min(.012*m,.05):0,A.currentTime,2);drone.gain.setTargetAtTime(.12+m*.03,A.currentTime,2);}
 function box(slow){if(!A)return;clearTimeout(mbT);const N=[392,466,587,523,466,392,349,392,466,392],t0=A.currentTime;N.forEach((f,i)=>{const t=t0+i*(slow?.6:.45),x=A.createOscillator(),g=A.createGain();x.type="triangle";x.frequency.value=f*2;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+1.4);x.connect(g);g.connect(M);x.start(t);x.stop(t+1.5)});}
 // ---------- JOGO ----------
-function render(id){const n=C[id],m=$("#main");cur=id;curN=null;const txt=typeof n.t==="function"?n.t():n.t;
+function render(id){const n=C[id],m=$("#main");cur=id;curN=null;if(typeof set3d==="function")set3d(id);const txt=typeof n.t==="function"?n.t():n.t;
  mood(n.m||0);if(n.sting)sting(n.sting);if(id==="porao"&&S.chave||id==="bom")box(id==="bom");
  document.body.classList.remove("shake","fl");void document.body.offsetWidth;if(n.sting){document.body.classList.add(n.sting>1?"shake":"fl")}
  m.innerHTML='<div id="t"></div><div id="c"></div>';let i=0;const T=$("#t");
